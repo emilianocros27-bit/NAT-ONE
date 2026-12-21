@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'fs';
 
 const pack = js => {
   const html = readFileSync('src/index.html', 'utf8')
-    .replace('<!--CSS-->', () => `<style>${readFileSync('src/style.css', 'utf8')}</style>`)
+    .replace('<!--CSS-->', () => `<style>${readFileSync('src/style.css', 'utf8')}\n${readFileSync('src/nat.css', 'utf8')}</style>`)
     .replace('<!--JS-->', () => `<script type="module">\n${js.replaceAll('</script', '<\\/script')}</script>`);
   writeFileSync('index.html', html);
   console.log(`index.html  ${(html.length / 1024).toFixed(0)} KB`);

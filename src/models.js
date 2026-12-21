@@ -2,6 +2,7 @@
    Misma receta que los dados: primero geometría facetada, luego textura de pixeles y sombreado escalonado. */
 import * as THREE from 'three';
 import { pixelArt, BOSSES, TRAPS } from './data.js';
+import { dressBoss } from './gear.js';
 
 const grad = new THREE.DataTexture(new Uint8Array([60, 150, 255]), 3, 1, THREE.RedFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter;
@@ -18,15 +19,15 @@ export function tex(cnv) {
   return t;
 }
 const paint = (w, h, draw) => tex(pixelArt(w, h, draw, null));
-function noise(base, dark, light, n = 16, amount = 0.3) {
+export function noise(base, dark, light, n = 16, amount = 0.3) {
   return paint(n, n, P => {
     P.rect(0, 0, n, n, base);
     for (let k = 0; k < n * n * amount; k++) P.px(rnd() * n, rnd() * n, rnd() < 0.6 ? dark : light);
   });
 }
-const M = o => new THREE.MeshToonMaterial({ gradientMap: grad, ...o });
+export const M = o => new THREE.MeshToonMaterial({ gradientMap: grad, ...o });
 const facet = g => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
-function add(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+export function add(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.rotation.set(rx, ry, rz);
@@ -34,11 +35,11 @@ function add(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   parent.add(m);
   return m;
 }
-const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const C = (r, h, s = 4) => facet(new THREE.ConeGeometry(r, h, s));
-const S = (r, ws = 6, hs = 4) => facet(new THREE.SphereGeometry(r, ws, hs));
-const Cy = (rt, rb, h, s = 6) => facet(new THREE.CylinderGeometry(rt, rb, h, s));
-const Tor = (r, t, rs = 4, ts = 8) => facet(new THREE.TorusGeometry(r, t, rs, ts));
+export const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+export const C = (r, h, s = 4) => facet(new THREE.ConeGeometry(r, h, s));
+export const S = (r, ws = 6, hs = 4) => facet(new THREE.SphereGeometry(r, ws, hs));
+export const Cy = (rt, rb, h, s = 6) => facet(new THREE.CylinderGeometry(rt, rb, h, s));
+export const Tor = (r, t, rs = 4, ts = 8) => facet(new THREE.TorusGeometry(r, t, rs, ts));
 // caja con textura sólo en la cara frontal (+z, la que mira a la cámara)
 const faceMats = (side, face) => [side, side, side, side, face, side];
 
@@ -882,6 +883,12 @@ function forgeBoss(id, head, body, glow) {
   }
 }
 
+// carácter de cada jefe: [velocidad, amplitud] de su respiración y sus gestos
+const TEMPER = {
+  goblin: [1.7, 1.1], arana: [2, 0.7], miconido: [0.8, 1.2], ogro: [0.75, 1.5], harpia: [1.6, 1.3], kobold: [2.2, 1.2], bruja: [1, 1], reina: [0.6, 0.6],
+  mimico: [1.5, 1.4], liche: [0.7, 1.6], nigromante: [0.8, 1.3], titan: [0.45, 1.6], hierro: [0.7, 0.7], verdugo: [0.8, 1], vacio: [0.7, 2.6], dragon: [0.9, 1.4],
+  kraken: [0.7, 2], demonio: [1, 1.4], polilla: [1.8, 1.6], cangrejo: [1.5, 1], buho: [0.8, 0.8], faraon: [0.5, 0.7], reloj: [1, 0.5], eclipse: [0.6, 2.4]
+};
 export function buildBoss(id, z0, rim) {
   let root = new THREE.Group(),
     body = new THREE.Group(),
@@ -913,6 +920,10 @@ export function buildBoss(id, z0, rim) {
     shoulders = [-1, 1].map(sx => new THREE.Vector3(sx * spec.shX, spec.shY, spec.shZ)),
     flashMats = new Set();
   if (!abyssRoster.some(entry => entry[0] === id)) forgeBoss(id, head, body, eye);
+  const gear = dressBoss(id, { body, head, z0, eye });
+  const mood = TEMPER[id] || [1, 1];
+  const look = new THREE.Vector2(), aim = new THREE.Vector3();
+  let clock = 0;
   const ornaments = [];
   body.traverse(part => {
     if (part.userData.clock || part.userData.sun || part.userData.beat) ornaments.push(part);
@@ -927,17 +938,29 @@ export function buildBoss(id, z0, rim) {
   function place(seg, a, b, w) {
     mid.copy(a).add(b).multiplyScalar(0.5), seg.position.copy(root.worldToLocal(mid.clone())), seg.lookAt(b), seg.scale.set(w, w, a.distanceTo(b) + w * 0.4);
   }
-  function update(dt, t, A) {
+  function update(dt, t0, A) {
+    const rage = A.rage || 0, bored = A.bored || 0, pain = A.pain || 0;
+    clock += dt * mood[0] * (1 + rage * 0.9);
+    const t = clock, amp = mood[1];
     let lk = Math.sin(A.lunge * Math.PI);
+    // sigue con la mirada el dado que más se mueve
+    let lx = 0, ly = 0;
+    if (A.look) { aim.copy(A.look); lx = Math.max(-0.5, Math.min(0.5, aim.x * 0.075)); ly = Math.max(-0.12, Math.min(0.32, (aim.z - z0) * 0.02)); }
+    look.x += (lx - look.x) * Math.min(1, dt * 5); look.y += (ly - look.y) * Math.min(1, dt * 5);
+    for (const g of gear) g(t0, { rage, lunge: lk }, dt);
     for (const part of ornaments) {
-      if (part.userData.beat) part.rotation.y = Math.sin(t * 3) * 0.32 * part.userData.beat;else part.rotation.z = part.userData.clock ? -Math.floor(t * 2) * Math.PI / 6 : t * 0.18;
+      if (part.userData.beat) part.rotation.y = Math.sin(t0 * 3) * 0.32 * part.userData.beat;else part.rotation.z = part.userData.clock ? -Math.floor(t0 * 2) * Math.PI / 6 : t0 * 0.18;
     }
-    root.position.y = -A.rise * A.rise * 14 - A.dying * 11, root.rotation.x = -A.dying * 0.3, body.position.set(0, -1.3 + Math.sin(t * 1.6) * 0.15 + lk * 0.6, lk * 2.4), head.rotation.set(-lk * 0.25 + Math.sin(t * 0.7) * 0.03, Math.sin(t * 0.5) * 0.08, Math.sin(t * 0.9) * 0.04), hands.forEach((h, k) => {
-      h.position.copy(h.userData.base), h.position.y += A.slamY + Math.max(0, Math.sin(t * 3 + k * 2)) * 0.05;
+    root.position.y = -A.rise * A.rise * 14 - A.dying * 11, root.rotation.x = -A.dying * 0.3, body.position.set(Math.sin(t * 0.8) * 0.1 * amp, -1.3 + Math.sin(t * 1.6) * 0.13 * amp + lk * 0.6 - pain * 0.5, lk * 2.4 - pain * 1.3), body.rotation.set(lk * 0.1 - pain * 0.1, look.x * 0.18, Math.sin(t * 0.8) * 0.012 * amp),
+    head.rotation.set(-lk * 0.25 + Math.sin(t * 0.7) * 0.03 + look.y - pain * 0.5 - (A.roar || 0) * 0.38, Math.sin(t * 0.5) * 0.07 + look.x, Math.sin(t * 0.9) * 0.035 * amp + pain * 0.22 * A.side + bored * 0.16), hands.forEach((h, k) => {
+      // si te tardas, tamborilea con los dedos sobre el borde
+      const tap = bored * Math.max(0, Math.sin(t0 * 9 + k * Math.PI)) * 0.28;
+      h.position.copy(h.userData.base), h.position.y += A.slamY + Math.max(0, Math.sin(t * 3 + k * 2)) * 0.05 + tap, h.rotation.z = tap * 0.5 * (k ? 1 : -1);
     });
     let f = A.flash > 0 ? 0.9 : 0;
-    flashMats.forEach(m => m.emissive.setScalar(f)), eyeMats.forEach(m => {
-      m.emissiveIntensity = 0.8 + Math.sin(t * 5) * 0.3 + f;
+    const heat = f ? 0 : rage * (0.05 + Math.max(0, Math.sin(t0 * 5)) * 0.09);
+    flashMats.forEach(m => m.emissive.setRGB(f + heat, f, f)), eyeMats.forEach(m => {
+      m.emissiveIntensity = 0.8 + Math.sin(t * 5) * 0.25 + f + rage * 0.7;
     }), root.updateMatrixWorld(!0), [-1, 1].forEach((sx, k) => {
       body.localToWorld(S0.copy(shoulders[k])), hands[k].localToWorld(W0.set(0, 0.15, -0.6)), E0.copy(S0).add(W0).multiplyScalar(0.5).add(new THREE.Vector3(sx * 1.3, 0.9, -0.8)), place(arms[k][0], S0, E0, spec.armW), place(arms[k][1], E0, W0, spec.armW * 0.85);
     });

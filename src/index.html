@@ -4,8 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dados del Abismo</title>
-<meta name="claude:search" content="Juego roguelike 3D en pixel-art de fantasía oscura: lanzas tres dados de 20 caras sobre una mesa deslizando el dedo, como una Poké Ball, para quitarle vida a jefes que agarran la mesa (goblin, ogro, bruja, liche, dragón). Cada jefe pone trampas como pinchos, foso, niebla o imán, y entre peleas visitas la mesa 3D de un mercader encapuchado para comprar reliquias (en mesitas, jaulas infernales o altares sagrados) que cuelgan de tu estante. Moneda propia: óbolos. Parecido a un roguelike de dados o deckbuilder de puntaje.">
+<meta name="claude:search" content="Juego roguelike 3D en pixel-art de fantasía oscura: lanzas tres dados de 20 caras sobre una mesa deslizando el dedo  para quitarle vida a jefes que agarran la mesa (goblin, ogro, bruja, liche, dragón). Cada jefe pone trampas como pinchos, foso, niebla o imán, y entre peleas visitas la mesa 3D de un mercader encapuchado para comprar reliquias (en mesitas, jaulas infernales o altares sagrados) que cuelgan de tu estante. Moneda propia: óbolos. Parecido a un roguelike de dados o deckbuilder de puntaje.">
 
+<meta name="theme-color" content="#0d0a18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NAT ONE">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 52'%3E%3Cpath fill='%23b8323c' stroke='%230d0a18' stroke-width='2' d='M24 1 46 13.500V38.500L24 51 2 38.500V13.500Z'/%3E%3Cpath fill='%23f4e6c8' d='M24 10 40 36H8Z'/%3E%3Cpath fill='%230d0a18' d='M20 19h6v11h3v3H19v-3h3v-7h-2z'/%3E%3C/svg%3E">
 <!--CSS-->
 </head>
 <body>
@@ -14,6 +20,7 @@
   <div id="bar">
     <div class="rail-readout"><div class="roundcells"><div>Piso<b id="levelVal"></b></div><div>Ronda<b id="roundVal"></b></div><div>Tiradas<b id="rollVal"></b></div></div>
     <div class="calculation"><div class="damage-head">Daño <b id="damageVal">0</b></div><div class="equation"><b id="baseVal">0</b><span>×</span><b id="mulVal">1</b></div></div></div>
+    <div id="map" role="img"></div>
     <div id="lifebox" class="np inset"><div id="hearts" style="display:flex;gap:1px"></div></div>
     <div id="bossbox" class="np panel">
       <div id="enemyart"><img alt="" id="portrait"></div><div id="bossrow"><span id="bossnum"></span><span id="bossname"></span></div>
@@ -24,6 +31,8 @@
   <div id="edict" hidden></div><p id="hint">Agarra un dado y desliza hacia arriba para lanzarlo.</p>
 </div>
 <div id="panel" class="np panel"></div>
+<div id="intro"></div>
+<div id="stamp" aria-hidden="true"></div>
 <div id="floats"></div>
 <div id="info" class="np panel"></div>
 <div id="btns">
@@ -46,6 +55,7 @@
 <button id="expand" data-cmd="fullscreen" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg></button>
 <button id="pauseKey" data-cmd="pause" aria-label="Pausa" title="Pausa (P)"><svg viewBox="0 0 24 24"><path d="M6 5H9V19H6ZM15 5H18V19H15Z" fill="currentColor"/></svg></button>
 </div>
+<div id="splash" role="button" tabindex="0" aria-label="Empezar"><div class="mark"><b>NAT ONE</b><span>donde el 1 también cuenta</span></div><em>Toca para sentarte a la mesa</em></div>
 <dialog id="interlude" aria-label="Pausa y ajustes"></dialog>
 
 <!--JS--></body></html>
