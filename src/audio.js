@@ -16,6 +16,7 @@ export function startAudio() {
   comp.threshold.value = -16; comp.ratio.value = 5; comp.release.value = 0.2;
   master = ctx.createGain(); master.gain.value = 0.9;
   master.connect(comp).connect(ctx.destination);
+  meter = ctx.createAnalyser(); meter.fftSize = 2048; comp.connect(meter);
 
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -48,7 +49,7 @@ export function startAudio() {
 export function setVolumes(music, sfx) {
   vol = { music, sfx };
   if (!ctx) return;
-  musicBus.gain.setTargetAtTime(music * 0.5, now(), 0.08);
+  musicBus.gain.setTargetAtTime(music * 1.1, now(), 0.08);
   sfxBus.gain.setTargetAtTime(sfx, now(), 0.03);
   wet.gain.setTargetAtTime(0.32 * Math.max(music, sfx), now(), 0.05);
 }
@@ -56,7 +57,7 @@ export function setVolumes(music, sfx) {
 export function muffle(on) { if (ctx) musicTone.frequency.setTargetAtTime(on ? 420 : 9000, now(), 0.12); }
 export function duck(sec = 0.6, to = 0.25) {
   if (!ctx) return;
-  const g = musicBus.gain, v = vol.music * 0.5, t = now();
+  const g = musicBus.gain, v = vol.music * 1.1, t = now();
   g.cancelScheduledValues(t);
   g.setTargetAtTime(v * to, t, 0.03); g.setTargetAtTime(v, t + sec, 0.35);
 }
@@ -271,9 +272,11 @@ const FX = {
 };
 function FX_at(d) { for (const [m, t] of [[50, 0], [56, 0.12], [62, 0.24], [74, 0.24]]) tone('pulse', mtof(m), mtof(m), 0.8, 0.09, d + t); echo(0.9); }
 
+// los sonidos cortos necesitan más cuerpo para oírse en la bocina de un celular
+const LOUD = { ui: 2.4, back: 1.6, pop: 2, grab: 2.2, settle: 2, step: 2, coin: 2.6, buy: 1.8, deny: 1.8, bolt: 2.4, whoosh: 2.2, clack: 1.6, relic: 1.4, unlock: 1.6, chest: 1.6, die20: 2, die1: 1.8, boom: 0.8 };
 export function sfx(name, o = {}) {
   if (!ctx || !vol.sfx || !FX[name]) return;
-  S = ctx.createGain(); S.gain.value = 0.8;
+  S = ctx.createGain(); S.gain.value = 0.8 * (LOUD[name] || 1);
   if (o.pan && ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-0.8, Math.min(0.8, o.pan)); S.connect(pn).connect(sfxBus); }
   else S.connect(sfxBus);
   FX[name](o);
@@ -310,4 +313,5 @@ export function roar(id, mood = 1) {                     // mood: 1 entrada, 0.6
   const e = ctx.createGain(); e.gain.value = 0.5;
   trem.connect(out); out.connect(sfxBus); out.connect(e).connect(wet);
 }
-export const audioInfo = () => ({ on: !!ctx, state: ctx?.state, theme, level, step, now: ctx ? now() : 0, themes: Object.keys(THEMES), fx: Object.keys(FX), lens: Object.fromEntries(Object.entries(THEMES).map(([k, T]) => [k, [T.lead.length, T.arp.length, T.bass.length, T.drums[0].length, T.drums[1].length]])) });
+let meter = null;
+export const audioInfo = () => ({ on: !!ctx, meter, state: ctx?.state, theme, level, step, now: ctx ? now() : 0, themes: Object.keys(THEMES), fx: Object.keys(FX), lens: Object.fromEntries(Object.entries(THEMES).map(([k, T]) => [k, [T.lead.length, T.arp.length, T.bass.length, T.drums[0].length, T.drums[1].length]])) });

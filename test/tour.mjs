@@ -13,7 +13,7 @@ await p.goto(`file://${process.cwd()}/index.html`); await W(1500); if (group ===
 const start = async () => { await act('m-play'); await W(200); await act('m-start'); await W(900); };
 if (group === 'menu') {
   await S('title'); await act('m-play'); await W(300); await S('new'); await act('m-back');
-  await act('m-opts'); await W(300); await S('opts'); await act('m-back'); await act('m-book'); await W(300); await S('book');
+  await act('m-opts'); await W(300); await S('opts'); await act('m-back'); await act('m-book'); await W(300); await S('book'); await act('m-back');
   await start(); await S('pick');
 }
 if (group === 'shop') {
@@ -25,7 +25,7 @@ if (group === 'shop') {
 }
 if (group === 'boss') {
   await start();
-  for (const id of extra.split(',')) { await p.evaluate(id => __game.fightBoss(id, 5), id); await W(2300); await S('b-' + id); }
+  for (const id of extra.split(',')) { await p.evaluate(id => __game.fightBoss(id, 5), id); await W(3300); await S("b-" + id); }
 }
 if (group === 'fight') {
   await start(); await p.evaluate(() => { for (const i of ['cuervo', 'gato', 'golem', 'hongo', 'espada']) __game.give(i); __game.fightBoss('ogro', 3); }); await W(2500); await S('fight0');

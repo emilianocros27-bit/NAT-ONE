@@ -1,0 +1,33 @@
+# NAT ONE · Dados del Abismo
+
+Roguelike de dados 3D en pixel art. Lanzas tres d20 sobre una mesa, esquivas las trampas del jefe y compras reliquias entre pelea y pelea. Pensado primero para celular.
+
+**Jugar:** abre `index.html`. Es un solo archivo y funciona sin internet.
+
+## Desarrollo
+
+```
+npm install
+npm run build     # genera index.html
+npm run dev       # lo regenera al guardar
+npm test          # 24 jefes, guardado, reto del día, finales, 6 tamaños de pantalla y sonido
+```
+
+`npm test` necesita Playwright con Chromium.
+
+| Archivo | Qué contiene |
+|---|---|
+| `src/game.js` | reglas, física, cámara, HUD, menús, guardado |
+| `src/data.js` | jefes, trampas, dificultades, aspectos de dados |
+| `src/items.js` | las 150 reliquias y sus efectos |
+| `src/lore.js` | historias de los jefes, logros y consejos |
+| `src/models.js` | modelos 3D y texturas, todo generado por código |
+| `src/gear.js` | equipo animado de cada jefe |
+| `src/audio.js` | música por capas, efectos y voces, todo sintetizado |
+| `src/style.css`, `src/nat.css` | interfaz base; identidad NAT ONE y HUD de celular |
+
+`node test/tour.mjs phone boss goblin,kraken` guarda capturas en `test/shots/`.
+
+## Créditos
+
+Tipografía [m6x11plus](https://managore.itch.io/m6x11), de Daniel Linssen. Motor: [three.js](https://threejs.org) y [cannon-es](https://github.com/pmndrs/cannon-es).

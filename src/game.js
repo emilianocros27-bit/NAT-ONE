@@ -1337,7 +1337,7 @@ function famTrigger(id, text, color = '#ffd23f') {
       u: u
     } = shelfBox,
     el = document.createElement('div');
-  el.className = 'float small', el.textContent = text, el.style.color = color, el.style.left = (cx + (k - 2) * SLOT * u).toFixed(0) + 'px', el.style.top = (cy + 0.9 * u).toFixed(0) + 'px', el.style.animation = 'relicpop 1.1s steps(6) forwards', $('floats').appendChild(el), gameDelay(() => el.remove(), 1150), sfx('relic');
+  el.className = 'float small', el.textContent = text, el.style.color = color, el.style.left = (cx + (k - 2) * SLOT * u).toFixed(0) + 'px', el.style.top = (cy + (0.9 + k % 2 * 0.55) * u).toFixed(0) + 'px', el.style.animation = 'relicpop 1.1s steps(6) forwards', $('floats').appendChild(el), gameDelay(() => el.remove(), 1150), sfx('relic');
 }
 let shelfT = 0;
 function updateShelf(dt, t) {
@@ -1958,7 +1958,7 @@ async function resolve() {
   let n = 0;
   const beat = (kind, ms) => { sfx(kind, { n: n++ }); return wait(Math.max(ms * 0.5, ms * 0.94 ** n)); };
   for (const e of R0.ev) {
-    const p = e.die.mesh.position.clone(); p.y += 1.2;
+    const p = e.die.mesh.position.clone(); p.y += 2.1;
     if (e.fam) famTrigger(e.fam, FAM[e.fam].name);
     floatText(e.text, p, { color: e.color || '#ffd23f', cls: 'small' });
     await beat(/^x|RUNA/.test(e.text) ? 'mult' : 'step', 330);
@@ -2789,11 +2789,14 @@ function bookDetail() {
     : `<b>Bloqueada</b><p>${it.un[2]} <span class="pg">(${Math.min(prof.stats[it.un[0]] || 0, it.un[1])}/${it.un[1]})</span></p>`;
   return `<b>${it.name}</b> <i class="fq f${it.f}">${FREQ_NAME[it.f]}</i> <span class="stars">${stars}</span><p>${it.desc}</p>`;
 }
-const NEWS_LIMIT = 4;
+// de uno en uno: nunca tapan la mesa
+let newsBusy = false;
 function showNews() {
-  if (!newsQueue.length) return;
+  if (!newsQueue.length || newsBusy) return;
+  newsBusy = true;
   const box = $('news');
-  newsQueue.splice(0, NEWS_LIMIT).forEach((it, k) => setTimeout(() => {
+  {
+    const it = newsQueue.shift();
     const el = document.createElement('div');
     el.className = 'np panel newsitem';
     const isSkin = SKINS.includes(it);
@@ -2801,9 +2804,8 @@ function showNews() {
       : `<img src="${relicIcon(it.id)}" alt=""><div><small>Nueva reliquia en el mazo</small><b>${it.name}</b></div>`;
     box.appendChild(el);
     sfx('unlock');
-    setTimeout(() => el.remove(), 4200);
-  }, k * 700));
-  if (newsQueue.length) setTimeout(showNews, NEWS_LIMIT * 700 + 2500);
+    setTimeout(() => { el.remove(); newsBusy = false; showNews(); }, newsQueue.length > 3 ? 1300 : 2200);
+  }
 }
 // fondo del menú: los dados ruedan solos sobre la mesa
 function demoTick(dt) {
@@ -3366,6 +3368,6 @@ window.__game = {
   get state() { return state; }, get run() { return run; }, get fight() { return fight; }, dice, zones: () => zones,
   slotScreen: i => screenOf(dice[i].mesh.position), shelf: () => shelfBox, shopSlots, shopTap, itemScreen: k => camOf(itemPos(shopSlots[k]), shopCam), potionScreen: () => camOf(itemPos(potionSlot), shopCam), startFight, openShop, rebuildFams, setHp: v => { fight.hp = v; updateHud(); },
   fightBoss: (id, f) => { run.floor = f; run.order[f - 1] = id; run.nextTraps = null; leaveShop(); hideOverlay(); startFight(); },
-  give: id => { run.fams.push(id); afterFams(); }, prof: () => prof, chestScreen: () => camOf(itemPos(chestSlot), shopCam),
-  boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun, look: id => { bossM.root.visible = false; }
+  give: id => { run.fams.push(id); afterFams(); }, get prof() { return prof; }, chestScreen: () => camOf(itemPos(chestSlot), shopCam),
+  boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
 };
