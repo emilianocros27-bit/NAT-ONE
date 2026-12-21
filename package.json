@@ -1,0 +1,14 @@
+{
+  "name": "nat-one",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NAT ONE: roguelike de dados 3D en pixel art",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "test": "node test/smoke.mjs"
+  },
+  "dependencies": { "cannon-es": "0.20.0", "three": "0.160.0" },
+  "devDependencies": { "esbuild": "0.24.2" }
+}

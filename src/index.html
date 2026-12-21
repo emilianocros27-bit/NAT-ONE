@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dados del Abismo</title>
+<meta name="claude:search" content="Juego roguelike 3D en pixel-art de fantasía oscura: lanzas tres dados de 20 caras sobre una mesa deslizando el dedo, como una Poké Ball, para quitarle vida a jefes que agarran la mesa (goblin, ogro, bruja, liche, dragón). Cada jefe pone trampas como pinchos, foso, niebla o imán, y entre peleas visitas la mesa 3D de un mercader encapuchado para comprar reliquias (en mesitas, jaulas infernales o altares sagrados) que cuelgan de tu estante. Moneda propia: óbolos. Parecido a un roguelike de dados o deckbuilder de puntaje.">
+
+<!--CSS-->
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="bar">
+    <div class="rail-readout"><div class="roundcells"><div>Piso<b id="levelVal"></b></div><div>Ronda<b id="roundVal"></b></div><div>Tiradas<b id="rollVal"></b></div></div>
+    <div class="calculation"><div class="damage-head">Daño <b id="damageVal">0</b></div><div class="equation"><b id="baseVal">0</b><span>×</span><b id="mulVal">1</b></div></div></div>
+    <div id="lifebox" class="np inset"><div id="hearts" style="display:flex;gap:1px"></div></div>
+    <div id="bossbox" class="np panel">
+      <div id="enemyart"><img alt="" id="portrait"></div><div id="bossrow"><span id="bossnum"></span><span id="bossname"></span></div>
+      <div id="hprow"><div id="hpbar"><div id="hpfill"></div><span id="hptext"></span></div><span id="traps"></span></div>
+    </div>
+    <div id="goldbox" class="np inset"><img id="coin" alt="óbolos"><span id="gold"></span></div>
+  </div>
+  <div id="edict" hidden></div><p id="hint">Agarra un dado y desliza hacia arriba para lanzarlo.</p>
+</div>
+<div id="panel" class="np panel"></div>
+<div id="floats"></div>
+<div id="info" class="np panel"></div>
+<div id="btns">
+  <button id="help" class="red">Reglas</button>
+  <div id="tirbox" class="np inset"><span>Tiradas</span><div id="tiradas"></div></div>
+  <button id="all" class="blue">Lanzar</button>
+</div>
+<div id="shopui" class="hidden">
+  <div id="shophead"><div class="store-sign">TIENDA</div><b id="shoptitle"></b><span id="shopsub"></span></div>
+  <div id="ptags"></div>
+  <div id="sel" class="np panel"></div>
+  <div id="shopbar"><button id="nextbtn" class="red" data-act="next">Enfrentar al jefe ▶</button></div>
+</div>
+<div id="flash"></div>
+<div id="ov" class="hidden"></div>
+<div id="toast"></div>
+<!-- m6x11plus by Daniel Linssen, https://managore.itch.io/m6x11 -->
+<div id="news"></div><div id="tools">
+<button id="audioToggle" data-cmd="mute" aria-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path class="loud" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="quiet" d="M15 9L21 15M15 15L21 9"/></svg></button>
+<button id="expand" data-cmd="fullscreen" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg></button>
+<button id="pauseKey" data-cmd="pause" aria-label="Pausa" title="Pausa (P)"><svg viewBox="0 0 24 24"><path d="M6 5H9V19H6ZM15 5H18V19H15Z" fill="currentColor"/></svg></button>
+</div>
+<dialog id="interlude" aria-label="Pausa y ajustes"></dialog>
+
+<!--JS--></body></html>
