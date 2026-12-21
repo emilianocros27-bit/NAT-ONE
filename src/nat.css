@@ -147,3 +147,39 @@ body:has(#ov:not(.hidden) .end) #news,body:has(#ov:not(.hidden) .end) #toast{dis
 .end .endstats{width:100%;margin:0}#ov .end .endstats div:last-child b{font-size:17px;line-height:1.5;line-height:1.2;white-space:nowrap}
 @media(min-width:920px) and (min-aspect-ratio:7/5){#hud.shop #map{display:none}#ov .main .brand{top:auto;bottom:2.4vh}}
 @media(max-height:550px) and (orientation:landscape){#news{top:auto;bottom:12px}.end{gap:7px}#ov .end h1{font-size:34px}.slayer img{width:52px;height:52px}}
+
+/* ================= formas: nada recto, todo con canto, brillo y sombra ================= */
+:root{--round:polygon(0 12px,2px 12px,2px 7px,4px 7px,4px 4px,7px 4px,7px 2px,12px 2px,12px 0,calc(100% - 12px) 0,calc(100% - 12px) 2px,calc(100% - 7px) 2px,calc(100% - 7px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 7px,calc(100% - 2px) 7px,calc(100% - 2px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 2px) calc(100% - 12px),calc(100% - 2px) calc(100% - 7px),calc(100% - 4px) calc(100% - 7px),calc(100% - 4px) calc(100% - 4px),calc(100% - 7px) calc(100% - 4px),calc(100% - 7px) calc(100% - 2px),calc(100% - 12px) calc(100% - 2px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 2px),7px calc(100% - 2px),7px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 7px),2px calc(100% - 7px),2px calc(100% - 12px),0 calc(100% - 12px));
+--soft:polygon(0 6px,2px 6px,2px 4px,4px 4px,4px 2px,6px 2px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 2px,calc(100% - 4px) 2px,calc(100% - 4px) 4px,calc(100% - 2px) 4px,calc(100% - 2px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 2px) calc(100% - 6px),calc(100% - 2px) calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) calc(100% - 2px),calc(100% - 6px) calc(100% - 2px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 2px),4px calc(100% - 2px),4px calc(100% - 4px),2px calc(100% - 4px),2px calc(100% - 6px),0 calc(100% - 6px))}
+#hud #bar .np,#hud #lifebox,#hud #goldbox,#tirbox,#sel,#panel,#shophead,#hud #bar .calculation,.roundcells>div,#ov .menu:not(.main),#interlude,#ov .menu .box,#ov .rules,#intro,#info,.newsitem,#ov .endstats div,#hud #edict,#hud #hint:not(.off),.brow{
+ background:none!important;box-shadow:none!important;border:1px solid transparent!important;border-radius:0!important;border-image:var(--frame,var(--frame-panel)) 20 fill/20px/0 0 6px stretch!important}
+#hud #bar #bossbox,#sel,#shophead,#ov .menu:not(.main),#interlude,#intro{--frame:var(--frame-gold)}
+#ov .menu .box,#ov .rules,#hud #lifebox,#hud #goldbox,#tirbox,#hud #edict,#hud #hint:not(.off){--frame:var(--frame-well);border-image-outset:0!important}
+.brow,#ov .endstats div,.roundcells>div{--frame:var(--frame-card)}
+#ov .menu:not(.main),#interlude{padding:20px 14px 22px}#intro{padding:16px 18px 20px}
+#ov .endstats{gap:9px}.blist{display:grid;gap:9px}.brow{padding:9px 12px!important}
+button,button.blue,button.red,button.gold,button.green,button.purple,button:disabled,#ov .main .mbtns button.big,#ov .menu .big,#ov .opts .seg button,.tabs button,.pager button,#all,#nextbtn,#sel .go,#interlude button,#interlude .primary,.cand,.skin,.grid .cell,.skins .skin.on,.candles .cand.on,#sel .wares button,#tools button{
+ border-radius:0!important;clip-path:var(--round);
+ background:linear-gradient(#ffffff2e 0 3px,#ffffff12 3px 45%,transparent 45%),var(--face)!important;
+ box-shadow:inset 0 -6px var(--lip),inset 0 -8px #0000001f!important}
+#ov .main .mbtns button[data-act=m-play].big,#ov [data-act=m-start],#all:enabled,#nextbtn,#sel .go:enabled,#interlude .primary,#ov .main .mbtns button[data-act=m-resume].big,#ov .end .big.blue{--face:#2aa392;--lip:#125a5c}
+#ov .main .mbtns button.alt[data-act=m-play].big{--face:#5a4690;--lip:#2f2358}
+#ov .main .mbtns button[data-act=m-daily].big{--face:#b0424e;--lip:#642233}#ov .main .mbtns button[data-act=m-daily].big small{color:#ffe0c0}
+#ov .main .mbtns button[data-act=m-opts].big,#ov .main .mbtns button[data-act=m-book].big,#help,#ov .menu .big[data-act=m-back]{--face:#5a4690;--lip:#2f2358}
+.tabs button.on,.seg button.on,.skins .skin.on,.candles .cand.on,.grid .cell.on,#ov .opts .seg button.on{--face:#d08a3c!important;--lip:#7c4826!important;color:#fff6dc!important}
+.grid .cell,.skin,.cand,.tabs button,.seg button,#tools button{clip-path:var(--soft)!important}
+.grid .cell,.skin,.cand{box-shadow:inset 0 -4px var(--lip)!important}
+.mbtns small,.tag,#hud #traps .tag,#intro .tag,.ptag,.float.dielabel,#portrait,.slayer img,.brow img,.nextfoe img{clip-path:var(--soft);border-radius:0}
+button:enabled:active{translate:0 3px;box-shadow:inset 0 -2px var(--lip)!important}
+button:focus-visible{outline:none!important;box-shadow:inset 0 0 0 3px #fff6dc!important}
+#btns,#shopbar,.mbtns,#tools,.pair{filter:drop-shadow(0 5px 0 #05030e88)}
+#hud:not(.idle){border:0!important}
+#enemyart{background:none!important;box-shadow:none!important}#portrait{background:#0f1021}
+#hpbar{clip-path:var(--soft);border-radius:0;box-shadow:inset 0 3px #05030e}
+#splash{background:radial-gradient(circle at 50% 40%,#0d0a1866 0,#0d0a18c0 46%,#0d0a18f2 80%)}body:has(#splash:not(.open)) #ov,body:has(#splash:not(.open)) #tools{visibility:hidden}
+/* flotan apenas, como cartas sobre el tapete */
+#ov .main .mbtns button:nth-child(odd){animation:drift 5s ease-in-out infinite}#ov .main .mbtns button:nth-child(even){animation:drift 6s -2s ease-in-out infinite}
+#intro.on:not(.out){animation:introin .35s steps(6),drift 4.4s .35s ease-in-out infinite}#intro{margin-left:0}
+@keyframes drift{0%,100%{rotate:-.35deg}50%{rotate:.35deg}}
+@media(prefers-reduced-motion:reduce){#ov .main .mbtns button{animation:none!important}}
+@media(orientation:portrait){#hud:not(.shop) #lifebox,#hud:not(.shop) #goldbox{height:40px}#hud:not(.shop) #bar #bossbox{padding:9px 12px}#hud #bar .calculation{padding:7px 20px}#panel{padding:9px 18px}#hud:not(.idle,.shop) .rail-readout{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 68px)}}

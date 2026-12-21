@@ -25,7 +25,7 @@ if (group === 'shop') {
 }
 if (group === 'boss') {
   await start();
-  for (const id of extra.split(',')) { await p.evaluate(id => __game.fightBoss(id, 5), id); await W(3300); await S("b-" + id); }
+  for (const id of extra.split(',')) { await p.evaluate(id => __game.fightBoss(id, 5), id); await W(700); await p.evaluate(() => { document.querySelector('#intro').className = ''; __game.run.fams.length = 0; }); await W(900); await S("b-" + id); }
 }
 if (group === 'fight') {
   await start(); await p.evaluate(() => { for (const i of ['cuervo', 'gato', 'golem', 'hongo', 'espada']) __game.give(i); __game.fightBoss('ogro', 3); }); await W(2500); await S('fight0');

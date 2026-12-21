@@ -4,6 +4,7 @@ import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt } from './data.j
 import { ITEMS, ITEM } from './items.js';
 import { buildBoss, buildRelic, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
 import { startAudio, setVolumes, playTheme, setIntensity, setHeart, muffle, roar, sfx as playSfx, audioInfo } from './audio.js';
+import { PALETTES, landmark } from './caves.js';
 import { LORE, FEATS, COACH } from './lore.js';
 
 /* ---------- constantes ---------- */
@@ -72,6 +73,26 @@ function ninePatch({ fill, edge, light, dark, shadow, pressed = false, inset = f
   };
   e('slate', '#34364e', '#151a28', '#575e79', '#25283e', '#07080d'), e('red', '#d74840', '#4a0c0c', '#ff9069', '#9c2837', '#2a0606'), e('blue', '#334566', '#101225', '#607499', '#24304c', '#090918'), e('gold', '#e3a020', '#4a2e06', '#ffd45c', '#b87c10', '#2a1a02'), e('purple', '#66488b', '#24103e', '#9d7bc7', '#492e71', '#140822'), e('green', '#36a25c', '#0a3018', '#66d48a', '#27804a', '#041a0c');
 }
+// marcos de la interfaz: esquinas redondas en pixel, canto grueso, brillo y sombra proyectada
+function frameSkin(name, { rim, face, low, lip, hollow }) {
+  const N = 32, u = 2, c = document.createElement('canvas'); c.width = c.height = N * u;
+  const g = c.getContext('2d');
+  const blob = (x0, y0, x1, y1, r, col) => {
+    g.fillStyle = col;
+    for (let y = y0; y < y1; y++) { const d = Math.max(0, r - (y - y0) - 0.5, r - (y1 - y) + 0.5), q = Math.round(r - Math.sqrt(Math.max(0, r * r - d * d))); g.fillRect((x0 + q) * u, y * u, (x1 - x0 - 2 * q) * u, u); }
+  };
+  if (!hollow) blob(0, 5, N, N, 6, 'rgba(5,3,14,.5)');
+  if (!hollow) blob(0, 2, N, N - 2, 6, lip);
+  const b = hollow ? N : N - 5;
+  blob(0, 0, N, b, 6, rim);
+  blob(1, 1, N - 1, b - 1, 5, low);
+  blob(1, hollow ? 3 : 1, N - 1, hollow ? b - 1 : b - 2, 5, face);
+  document.documentElement.style.setProperty('--frame-' + name, `url(${c.toDataURL()})`);
+}
+frameSkin('panel', { rim: '#6d5790', face: '#241e3c', low: '#17122a', lip: '#0d091a' });
+frameSkin('gold', { rim: '#d2a06a', face: '#271f3d', low: '#191229', lip: '#5e3d34' });
+frameSkin('card', { rim: '#4d3f6e', face: '#30274c', low: '#211a38', lip: '#120d22' });
+frameSkin('well', { rim: '#2e2549', face: '#130f24', low: '#090615', hollow: true });
 // rebote corto cuando cambia un número
 const bumpEl = el => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
 
@@ -372,6 +393,8 @@ const bgMat = new THREE.ShaderMaterial({
     cave: {
       value: null
     },
+    near: { value: null },
+    sway: { value: new THREE.Vector2() },
     spark: {
       value: new THREE.Color()
     },
@@ -382,6 +405,10 @@ const bgMat = new THREE.ShaderMaterial({
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: `    varying vec2 vUv;
     uniform sampler2D cave;
+    uniform sampler2D near;
+    uniform vec2 sway;
+    float hump(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(fract(sin(dot(i,vec2(12.7,71.3)))*4375.),fract(sin(dot(i+vec2(1,0),vec2(12.7,71.3)))*4375.),f.x),mix(fract(sin(dot(i+vec2(0,1),vec2(12.7,71.3)))*4375.),fract(sin(dot(i+vec2(1,1),vec2(12.7,71.3)))*4375.),f.x),f.y);}
     uniform float t;
     uniform vec2 res;
     uniform vec3 spark;
@@ -389,7 +416,13 @@ const bgMat = new THREE.ShaderMaterial({
     float seeded(vec2 q){return fract(sin(dot(q,vec2(112.7,311.3)))*43758.5);}
     void main(){
       vec2 uv=vUv;
-      vec3 col=texture2D(cave,uv).rgb;
+      vec3 col=texture2D(cave,(uv-.5)*.95+.5+sway*.012).rgb;
+      // bancos de niebla en escalones, entre el paisaje y las rocas cercanas
+      vec2 m=vec2(uv.x*res.x/res.y*3.2+t*.05+sway.x*.05,uv.y*7.);
+      float haze=hump(m)*.65+hump(m*2.3-t*.04)*.35;
+      col+=spark*.13*floor(max(0.,haze-.42)*7.)/3.*smoothstep(.72,.45,uv.y)*smoothstep(.1,.3,uv.y);
+      vec4 fore=texture2D(near,(uv-.5)*.92+.5+sway*.034);
+      col=mix(col,fore.rgb,fore.a);
       vec2 tile=uv*vec2(res.x/res.y,1.)*10.;
       tile.y-=t*.097;
       vec2 cell=floor(tile);
@@ -400,7 +433,7 @@ const bgMat = new THREE.ShaderMaterial({
       col+=spark*.024*pow(max(0.,1.-abs(uv.y-.47)*7.),2.)*(.6+.4*sin(9.*uv.x+t*.3));
       // durante la pelea el fondo se apaga: el contraste es para el jefe y los dados
       float grey=dot(col,vec3(.3,.59,.11));
-      vec3 quiet=mix(col,vec3(grey),.42)*.5;
+      vec3 quiet=mix(col,vec3(grey),.2)*.5;
       quiet+=spark*.05*exp(-dot((uv-vec2(.5,.62))*vec2(2.6,3.4),(uv-vec2(.5,.62))*vec2(2.6,3.4)));
       gl_FragColor=vec4(mix(col,quiet,calm),1.);
     }
@@ -423,14 +456,17 @@ function cavernTheme(id) {
   if (['harpia', 'liche', 'reina', 'kraken', 'faraon'].includes(id)) return 'bruma';
   return id === 'title' ? 'nacar' : 'umbra';
 }
+const paletteOf = id => PALETTES[id] || vaults[cavernTheme(id)];
+// dos planos: el paisaje del fondo y las rocas cercanas, que se mueven distinto y dan profundidad
 function caveArt(id, aspect) {
   const width = Math.round(270 * Math.min(3.5, Math.max(0.4, aspect))),
     height = 270;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d'),
-    [rock, shade, fog, gem, second] = vaults[cavernTheme(id)];
+  const near = canvas.cloneNode();
+  let ctx = canvas.getContext('2d');
+  const [rock, shade, fog, gem, second] = paletteOf(id);
   let seed = 1381;
   for (const ch of id) seed = (seed * 31 + ch.charCodeAt()) % 2147483647;
   const rng = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -469,6 +505,7 @@ function caveArt(id, aspect) {
     }
   }
   for (let depth = 0; depth < 3; depth++) {
+    if (depth === 1) { landmark(id, { width, rng, poly, box, aura, rock, shade, fog, gem, second }); const mist = ctx.createLinearGradient(0, 120, 0, 215); mist.addColorStop(0, fog + '00'); mist.addColorStop(1, fog + '59'); box(mist, 0, 120, width, 150); }
     let x = -10;
     while (x < width) {
       const w = 8 + rng() * 23,
@@ -479,6 +516,8 @@ function caveArt(id, aspect) {
       x += w * 0.84;
     }
   }
+  if (id !== 'title') box('#07091a38', 0, 0, width, height);
+  ctx = near.getContext('2d');
   function shard(x, y, h, w, lean, col) {
     const tip = x + lean,
       b = y - h,
@@ -530,21 +569,23 @@ function caveArt(id, aspect) {
     }
     ctx.restore();
   }
-  if (id !== 'title') box('#07091a51', 0, 0, width, height);
-  return tex(canvas);
+  return [tex(canvas), tex(near)];
 }
+// la cueva se asoma según el dedo o el ratón
+const lean = { x: 0, y: 0 };
+addEventListener('pointermove', e => { lean.x = e.clientX / innerWidth * 2 - 1; lean.y = 1 - e.clientY / innerHeight * 2; }, { passive: true });
 let caveKey = '';
 function paintCave() {
   const ratio = innerWidth / Math.max(innerHeight, 1),
     key = smokeKey + '-' + Math.round(ratio * 270);
   if (key === caveKey) return;
   caveKey = key;
-  const u = bgMat.uniforms.cave;
-  u.value?.dispose();
-  u.value = caveArt(smokeKey, ratio);
-  bgMat.uniforms.spark.value.set(vaults[cavernTheme(smokeKey)][3]);
+  const { cave, near } = bgMat.uniforms;
+  cave.value?.dispose(); near.value?.dispose();
+  [cave.value, near.value] = caveArt(smokeKey, ratio);
+  bgMat.uniforms.spark.value.set(paletteOf(smokeKey)[3]);
   document.body.dataset.cave = cavernTheme(smokeKey);
-  rimLight.color.set(vaults[cavernTheme(smokeKey)][3]);
+  rimLight.color.set(paletteOf(smokeKey)[3]);
   top.userData.cloth.color.set(CLOTH[cavernTheme(smokeKey)]);
 }
 for (const [id,,,,,,, accent] of abyssRoster) SMOKE[id] = ['#0a0922', '#201232', '#614986', accent];
@@ -556,6 +597,8 @@ function updateSmoke(dt) {
   const cu = bgMat.uniforms.calm;
   cu.value += ((state === 'title' ? 0 : 1) - cu.value) * Math.min(1, dt * 3);
   bgMat.uniforms.t.value += dt;
+  const sw = bgMat.uniforms.sway.value, k0 = Math.min(1, dt * 2.5);
+  sw.x += ((lean.x + Math.sin(bgMat.uniforms.t.value * 0.23) * 0.5) - sw.x) * k0; sw.y += ((lean.y + Math.sin(bgMat.uniforms.t.value * 0.17) * 0.3) - sw.y) * k0;
   let k = 1 - Math.exp(-dt * 2.5);
   bgMat.uniforms.c.value.forEach((col, i) => col.lerp(smokeTmp.set(SMOKE[smokeKey][i]), k));
 }
@@ -1642,7 +1685,7 @@ function launch(d, sx, sy, curl = 0) {
   world.addBody(b);
   if (state !== 'title') { sfx('whoosh', { pan: v.x * 0.05 }); buzz(12); }
   emit(b.position.x, b.position.y, b.position.z, { n: 30, speed: 6, life: 0.35, size: 3, grav: 0, drag: 6, pal: PAL.shadow });
-  Object.assign(d, { body: b, state: 'rolling', value: null, restT: 0, hitDie: false, hitWall: false, hits: 0, bounces: 0,
+  Object.assign(d, { body: b, state: 'rolling', value: null, restT: 0, rollT: 0, hitDie: false, hitWall: false, hits: 0, bounces: 0,
     curved: false, bumped: false, bombed: false, ported: false, webbed: false, portCd: 0 });
   if (Math.abs(curl) > 4.5) {
     d.curve = 11; d.curveT = 1.3; d.curved = true;
@@ -2855,7 +2898,7 @@ document.addEventListener('click', e => {
   $('ov').scrollTop = sc;
 });
 
-/* ---------- entrada estilo Poké Ball ---------- */
+/* ---------- entrada: agarrar y lanzar ---------- */
 let held = null, grabOff = new THREE.Vector3(), samples = [], pid = null;
 const ray = new THREE.Raycaster(), hp = new THREE.Plane(), hit = new THREE.Vector3();
 function pointerOnPlane(x, y) {
@@ -3066,13 +3109,16 @@ function frame(now) {
         continue;
       }
       if (d.state === 'rolling') {
-        let still = b.sleepState === CANNON.Body.SLEEPING || sp < 0.15 && b.angularVelocity.length() < 0.3;
+        // un dado recargado en otro o jalado por el imán puede no quedarse quieto nunca: tras unos segundos vale la cara de arriba
+        d.rollT += dt;
+        const forced = d.rollT > 12 || d.rollT > 7 && sp < 1.5;
+        let still = forced || b.sleepState === CANNON.Body.SLEEPING || sp < 0.15 && b.angularVelocity.length() < 0.3;
         if (d.restT = still ? d.restT + dt : 0, d.restT > 0.4) {
           let {
             face: face,
             up: up
           } = topFace(d.mesh.quaternion);
-          if (up < 0.93) b.wakeUp(), b.applyImpulse(new CANNON.Vec3((Math.random() - 0.5) * 2, 3, (Math.random() - 0.5) * 2)), d.restT = 0;else {
+          if (up < 0.93 && !forced) b.wakeUp(), b.applyImpulse(new CANNON.Vec3((Math.random() - 0.5) * 2, 3, (Math.random() - 0.5) * 2)), d.restT = 0;else {
             d.state = 'done', d.value = numbers[face];
             let fog = trapOn('niebla');
             fog ? sfx('settle', { n: 8 }) : celebrate(d);
