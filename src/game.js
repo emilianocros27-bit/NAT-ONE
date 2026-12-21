@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt } from './data.js';
 import { ITEMS, ITEM } from './items.js';
-import { buildBoss, buildRelic, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, guardianDamage } from './models.js';
+import { buildBoss, buildRelic, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
 
 /* ---------- constantes ---------- */
 const R = 1.18;                                // radio del d20
@@ -928,7 +928,7 @@ function placeTable() {
     T2 = k => tr.includes(k) && !immune(k);
   T2('pinchos') && want.push(['spikes', T2('foso') ? 2 : 3]), T2('foso') && want.push(['pit', 1]), T2('telarana') && want.push(['web', 2]), T2('hielo') && want.push(['ice', 2]), T2('lava') && want.push(['lava', 2]), T2('portales') && want.push(['portalA', 1], ['portalB', 1]), T2('hongos') && want.push(['hongo', 3]), T2('muros') && want.push(['muro', 2]), T2('bombas') && want.push(['bomba', 3]), T2('tentaculo') && want.push(['tentaculo', 2]);
   let taken = [],
-    free = (x, z, r) => taken.every(o => Math.hypot(o.x - x, o.z - o) > o.r + r),
+    free = (x, z, r) => taken.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r),
     spot = (r, zMin = T.z0 + 1.6, zMax = T.z1 - 4.6) => {
       let x,
         z,
@@ -970,40 +970,40 @@ function placeTable() {
       });
       continue;
     }
-    let [x, z] = spot(OBJ_R[type]),
+    let [x2, z2] = spot(OBJ_R[type]),
       obj = buildHazard(type);
-    obj.position.set(x, 0, z), zoneGroup.add(obj);
+    obj.position.set(x2, 0, z2), zoneGroup.add(obj);
     let body;
     if (type === 'hongo') body = new CANNON.Body({
       mass: 0,
       material: mHaz,
       shape: new CANNON.Cylinder(0.75, 0.75, 1.3, 8),
-      position: new CANNON.Vec3(x, 0.65, z)
+      position: new CANNON.Vec3(x2, 0.65, z2)
     });else if (type === 'muro') {
       let yaw = (Math.random() - 0.5) * 1.6;
       obj.rotation.y = yaw, body = new CANNON.Body({
         mass: 0,
         material: mHaz,
         shape: new CANNON.Box(new CANNON.Vec3(1.5, 0.75, 0.25)),
-        position: new CANNON.Vec3(x, 0.75, z)
+        position: new CANNON.Vec3(x2, 0.75, z2)
       }), body.quaternion.setFromEuler(0, yaw, 0);
     } else type === 'bomba' ? body = new CANNON.Body({
       mass: 0,
       material: mHaz,
       shape: new CANNON.Sphere(0.48),
-      position: new CANNON.Vec3(x, 0.45, z)
+      position: new CANNON.Vec3(x2, 0.45, z2)
     }) : type === 'tentaculo' && (body = new CANNON.Body({
       type: CANNON.Body.KINEMATIC,
       material: mHaz,
       shape: new CANNON.Cylinder(0.45, 0.45, 3.2, 6),
-      position: new CANNON.Vec3(x, 1.6, z)
+      position: new CANNON.Vec3(x2, 1.6, z2)
     }), hz.tents.push({
       body: body,
       obj: obj,
-      x: x,
-      z: z,
+      x: x2,
+      z: z2,
       ph: Math.random() * 6
-    }), obj.position.set(x, 0, z));
+    }), obj.position.set(x2, 0, z2));
     body.userData = {
       kind: type,
       obj: obj
@@ -1059,12 +1059,12 @@ function hazardHit(d, kind, bodyH) {
     }, 0);
     let f = modOf('boom') ? 2 : 1;
     for (let o of live()) if (o.body && o.state === 'rolling') {
-      let q = l.body.position,
+      let q = o.body.position,
         dx = q.x - bodyH.position.x,
         dz = q.z - bodyH.position.z,
         l = Math.hypot(dx, dz) || 1;
       if (l > 5) continue;
-      l.body.wakeUp(), l.body.velocity.set(dx / l * 14 * f, 11 * f, dz / l * 14 * f), l.body.angularVelocity.set((Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25), l.bumped = l.bombed = !0, l.restT = 0;
+      o.body.wakeUp(), o.body.velocity.set(dx / l * 14 * f, 11 * f, dz / l * 14 * f), o.body.angularVelocity.set((Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25, (Math.random() - 0.5) * 25), o.bumped = o.bombed = !0, o.restT = 0;
     }
     let {
       x: x,
@@ -1395,7 +1395,7 @@ const R_API = () => ({
 function breakRelic(id, text) {
   if (run.fams.indexOf(id) < 0) return;
   famTrigger(id, text, '#ff6a4a'), gameDelay(() => {
-    let i = run.fams.indexOf(i);
+    let i = run.fams.indexOf(id);
     i >= 0 && (run.fams.splice(i, 1), stat('broken'), rebuildFams(), refreshMaxHearts(), setDiceCount(), updateHud());
   }, 700);
   let keep = cur;
@@ -1568,6 +1568,48 @@ function makeC(rolls) {
   C.maxGap = () => Math.max(...gaps());
   return C;
 }
+// castigos de los guardianes que dependen de dónde quedó cada dado
+function guardianDamage(ctx) {
+  const list = ctx.live;
+  const top = list.reduce((a, d) => !a || d.v > a.v ? d : a, null);
+  for (const d of list) {
+    let minus = 0,
+      mark = '';
+    if (trapOn('polvoLunar') && d.far) {
+      minus = 2;
+      mark = 'POLVO';
+    }
+    if (trapOn('tenazas') && d.col !== 1) {
+      minus = 3;
+      mark = 'TENAZAS';
+    }
+    if (trapOn('vigilia') && d === top && !d.rune) {
+      minus = 5;
+      mark = 'VIGILIA';
+    }
+    if (trapOn('sal') && !list.some(v => v !== d && v.col === d.col)) {
+      minus = 4;
+      mark = 'SAL';
+    }
+    if (trapOn('compas') && ctx.throwN % 2 === 0 && !d.wall) {
+      minus = 5;
+      mark = 'COMPÁS';
+    }
+    if (trapOn('penumbra') && (ctx.throwN % 2 === 1 ? d.x < 0 : d.x >= 0)) {
+      minus = Math.ceil(d.dmg / 2);
+      mark = 'SOMBRA';
+    }
+    if (minus > 0 && d.dmg > 0) {
+      const cost = Math.min(minus, d.dmg);
+      d.dmg -= cost;
+      ctx.evs.push({
+        die: d.d,
+        text: mark + ' -' + cost,
+        color: '#ffb398'
+      });
+    }
+  }
+}
 function computeDamage() {
   let rolls = live().map(d => {
       let {
@@ -1615,7 +1657,7 @@ function computeDamage() {
   for (let r of rolls) r.dead || hook('val', fn => fn(r, C));
   if (trapOn('robo')) {
     let t = rolls.filter(r => !r.dead).sort((a, b) => b.v - a.v)[0];
-    t && (t(t, 'ROBADO', '#ffb030'), t.d.state = 'stolen', t.d.flyT = 0, killFloat(t.d.label), t.d.label = null);
+    t && (kill(t, 'ROBADO', '#ffb030'), t.d.state = 'stolen', t.d.flyT = 0, killFloat(t.d.label), t.d.label = null);
   }
   let sp = fight.traps.includes('pinchos') && !modOf('exile'),
     tame = modOf('tame');
@@ -1732,7 +1774,7 @@ function computeDamage() {
   }
   if (cb.crits) if (Rl.critX > 1) {
     let m = Rl.critX ** cb.crits;
-    mult *= m, m.push({
+    mult *= m, lines.push({
       text: `CR\xCDTICO x${cb.crits}  x${fmt(m)}`,
       color: '#ff9f1c'
     });
@@ -1765,7 +1807,7 @@ function panelLine(text, color, big) {
   $('panel').classList.add('on');
 }
 async function resolve() {
-  state = 'resolve', rn(), run.throwsTotal++, fight.throws++, stat('throws'), trapOn('niebla') && (setFogDice(!1), live().forEach(d => {
+  state = 'resolve', updateHud(), run.throwsTotal++, fight.throws++, stat('throws'), trapOn('niebla') && (setFogDice(!1), live().forEach(d => {
     d.state === 'done' && (d.label.el.textContent = d.value, celebrate(d));
   }), await wait(500));
   let R0 = computeDamage(),
@@ -1805,12 +1847,12 @@ async function resolve() {
   let sev = C.rolls.filter(r => r.nat === 7).length;
   sev && stat('sevens', sev);
   let rn = C.live.filter(r => r.rune).length;
-  if (rn && stat('runes', rn), stat('dmg', R0.total, !0), run.best = Math.max(run.best, R0.total), hook('end', (fn, S) => fn(C, S)), C._gold && (run.gold += C._gold, sfx('coin')), rn(), await wait(900), $('panel').classList.remove('on'), fight.hp <= 0) return bossDefeated();
+  if (rn && stat('runes', rn), stat('dmg', R0.total, !0), run.best = Math.max(run.best, R0.total), hook('end', (fn, S) => fn(C, S)), C._gold && (run.gold += C._gold, sfx('coin')), updateHud(), await wait(900), $('panel').classList.remove('on'), fight.hp <= 0) return bossDefeated();
   if (fight.tiradas--, fight.tiradas <= 0) {
     if (await bossAttack(), run.hearts <= 0) return gameOver();
     fight.tiradas = tirMax(), fight.round++, fight.roundId++, hook('onRound', (fn, S) => fn(R_API(), S)), toast(`Recuperas ${tirMax()} tiradas`, 1500);
   }
-  collectAll(), trapOn('niebla') && setFogDice(!0), placeTable(), state = 'play', rn();
+  collectAll(), trapOn('niebla') && setFogDice(!0), placeTable(), state = 'play', updateHud();
 }
 function hitBoss(dmg) {
   fight.hp = Math.max(0, fight.hp - dmg);
@@ -2088,12 +2130,12 @@ function shopGoal() {
       pos: tgt.clone().addScaledVector(new THREE.Vector3(0, 0.42, 0.9).normalize(), dist)
     };
   }
-  let tgt = new THREE.Vector3(0, 0.9, portrait ? 0.4 : 0.5),
+  let tgt2 = new THREE.Vector3(0, 0.9, portrait ? 0.4 : 0.5),
     dir = portrait ? new THREE.Vector3(0, 0.77, 0.64) : new THREE.Vector3(0, 0.66, 0.75),
-    dist = Math.max((portrait ? 5 : 4.55) / (tanV * free), (shortPhone.matches ? 8.8 : sideLayout.matches ? 7.4 : 5.55) / (tanV * aspect));
+    dist2 = Math.max((portrait ? 5 : 4.55) / (tanV * free), (shortPhone.matches ? 8.8 : sideLayout.matches ? 7.4 : 5.55) / (tanV * aspect));
   return {
-    tgt: tgt,
-    pos: tgt.clone().addScaledVector(dir.normalize(), dist)
+    tgt: tgt2,
+    pos: tgt2.clone().addScaledVector(dir.normalize(), dist2)
   };
 }
 function updateShopCam(dt) {
@@ -2276,8 +2318,8 @@ function updateShop(dt, t) {
   for (let sl of shopSlots) {
     if (sl.item) {
       let sel = shopSel && shopSel.kind === 'offer' && shopSel.k === sl.k;
-      sl.item.position.y = sl.itemY + Math.sin(e * 2 + sl.k) * 0.08 + (sel ? 0.15 : 0), sl.item.rotation.y += dt * (sel ? 2.2 : 0.7);
-      let e = sel ? 0.25 + Math.sin(e * 6) * 0.15 : 0;
+      sl.item.position.y = sl.itemY + Math.sin(t * 2 + sl.k) * 0.08 + (sel ? 0.15 : 0), sl.item.rotation.y += dt * (sel ? 2.2 : 0.7);
+      let e = sel ? 0.25 + Math.sin(t * 6) * 0.15 : 0;
       for (let m of sl.mats) m.userData.e || m.emissive.setScalar(e);
     }
     sl.spin && (sl.spin.rotation.z = t * 0.8);
@@ -2904,17 +2946,17 @@ function syncControls() {
   $('expand').classList.toggle('expanded', !!document.fullscreenElement);
 }
 function toggleSound() {
-  let opt = opt();
-  if (opt.vol) {
-    opt.priorVol = opt.vol;
-    opt.vol = 0;
-  } else opt.vol = opt.priorVol || 70;
+  let opt2 = opt();
+  if (opt2.vol) {
+    opt2.priorVol = opt2.vol;
+    opt2.vol = 0;
+  } else opt2.vol = opt2.priorVol || 70;
   saveProf();
   syncControls();
-  if (opt.vol) sfx('pop');
+  if (opt2.vol) sfx('pop');
   if ($('vol')) {
-    $('vol').value = opt.vol;
-    $('volv').textContent = opt.vol;
+    $('vol').value = opt2.vol;
+    $('volv').textContent = opt2.vol;
   }
 }
 async function toggleScreen() {

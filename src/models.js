@@ -9,7 +9,7 @@ grad.needsUpdate = true;
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-function tex(cnv) {
+export function tex(cnv) {
   const t = new THREE.CanvasTexture(cnv);
   t.magFilter = t.minFilter = THREE.NearestFilter;
   t.generateMipmaps = false;
@@ -689,47 +689,6 @@ function carveGuardian(id, body, h, z, eye, gem) {
     }
   };
 }
-export function guardianDamage(ctx) {
-  const list = ctx.live;
-  const top = list.reduce((a, d) => !a || d.v > a.v ? d : a, null);
-  for (const d of list) {
-    let minus = 0,
-      mark = '';
-    if (trapOn('polvoLunar') && d.far) {
-      minus = 2;
-      mark = 'POLVO';
-    }
-    if (trapOn('tenazas') && d.col !== 1) {
-      minus = 3;
-      mark = 'TENAZAS';
-    }
-    if (trapOn('vigilia') && d === top && !d.rune) {
-      minus = 5;
-      mark = 'VIGILIA';
-    }
-    if (trapOn('sal') && !list.some(v => v !== d && v.col === d.col)) {
-      minus = 4;
-      mark = 'SAL';
-    }
-    if (trapOn('compas') && ctx.throwN % 2 === 0 && !d.wall) {
-      minus = 5;
-      mark = 'COMPÁS';
-    }
-    if (trapOn('penumbra') && (ctx.throwN % 2 === 1 ? d.x < 0 : d.x >= 0)) {
-      minus = Math.ceil(d.dmg / 2);
-      mark = 'SOMBRA';
-    }
-    if (minus > 0 && d.dmg > 0) {
-      const cost = Math.min(minus, d.dmg);
-      d.dmg -= cost;
-      ctx.evs.push({
-        die: d.d,
-        text: mark + ' -' + cost,
-        color: '#ffb398'
-      });
-    }
-  }
-}
 function forgeBoss(id, head, body, glow) {
   const metal = color => M({
       color
@@ -977,7 +936,7 @@ export function buildBoss(id, z0, rim) {
       h.position.copy(h.userData.base), h.position.y += A.slamY + Math.max(0, Math.sin(t * 3 + k * 2)) * 0.05;
     });
     let f = A.flash > 0 ? 0.9 : 0;
-    f.forEach(m => m.emissive.setScalar(f)), eyeMats.forEach(m => {
+    flashMats.forEach(m => m.emissive.setScalar(f)), eyeMats.forEach(m => {
       m.emissiveIntensity = 0.8 + Math.sin(t * 5) * 0.3 + f;
     }), root.updateMatrixWorld(!0), [-1, 1].forEach((sx, k) => {
       body.localToWorld(S0.copy(shoulders[k])), hands[k].localToWorld(W0.set(0, 0.15, -0.6)), E0.copy(S0).add(W0).multiplyScalar(0.5).add(new THREE.Vector3(sx * 1.3, 0.9, -0.8)), place(arms[k][0], S0, E0, spec.armW), place(arms[k][1], E0, W0, spec.armW * 0.85);
