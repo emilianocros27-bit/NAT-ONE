@@ -74,8 +74,11 @@ function stepHand(dt) {
 }
 
 /* ---------- esporas: cada una con su rumbo, su vida y su tamaño ---------- */
-const SPORE = ['#9af0dc', '#9af0dc', '#fff3d6', '#b39aef', '#7a5ad8', '#ffd389'].map(hex), rnd = (a, b) => a + Math.random() * (b - a);
-const birth = (s = {}, old) => { const a = rnd(0, 6.283), r = rnd(R * 0.8, HALF - 6); return Object.assign(s, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.95, vx: rnd(-5, 5), vy: rnd(-8, 2), way: rnd(0, 6.283), drift: rnd(0.6, 2.6), force: rnd(6, 22), age: old ? rnd(0, 4) : 0, life: rnd(2.2, 7), size: Math.random() < 0.3 ? 3 : Math.random() < 0.6 ? 2 : 1, front: Math.random() < 0.4, blink: rnd(1.5, 6), c: SPORE[(Math.random() * SPORE.length) | 0] }); };
+// tonos hondos: cuerpo y corazón; el borde de tinta los despega del fondo
+const SPORE = [['#8e1f3c', '#d8404e'], ['#8e1f3c', '#d8404e'], ['#5a2a9c', '#9358dc'], ['#5a2a9c', '#9358dc'], ['#7c2470', '#bf48a0'], ['#14665f', '#2fa793'], ['#93431c', '#d97a30']].map(p => p.map(hex)), rnd = (a, b) => a + Math.random() * (b - a);
+const birth = (s = {}, old) => { const a = rnd(0, 6.283), r = rnd(R * 0.8, HALF - 6); return Object.assign(s, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.95, vx: rnd(-5, 5), vy: rnd(-8, 2), way: rnd(0, 6.283), drift: rnd(0.6, 2.6), force: rnd(6, 22), age: old ? rnd(0, 4) : 0, life: rnd(2.2, 7), size: Math.random() < 0.28 ? 3 : Math.random() < 0.65 ? 2 : 1, front: Math.random() < 0.4, blink: rnd(1.5, 6), c: SPORE[(Math.random() * SPORE.length) | 0] }); };
+// cada tamaño en pixeles: 0 borde, 1 cuerpo, 2 corazón
+const BLOB = [['.00.', '0120', '0110', '.00.'], ['.000.', '01110', '01210', '01110', '.000.'], ['..000..', '.01110.', '0112110', '0122110', '0111110', '.01110.', '..000..']].map(m => m.flatMap((r, y) => [...r].flatMap((c, x) => c === '.' ? [] : [[x - (m.length >> 1), y - (m.length >> 1), +c]])));
 let spores = null, img = null, before = 0;
 export function drawSpin(canvas, time) {
   const g = canvas.getContext('2d'), dt = Math.max(0, Math.min(0.05, (time - before) / 1000)); before = time;
@@ -93,9 +96,8 @@ export function drawSpin(canvas, time) {
   }
   const float = front => { for (const s of spores) if (s.front === front) {
     const x = Math.round(HALF + s.x), y = Math.round(HALF + s.y), edge = Math.min(1, (HALF - Math.hypot(s.x, s.y)) / 14), low = Math.max(0, Math.min(1, (HALF + R + 22 - y) / 14));
-    const a = Math.round(Math.min(1, s.age * 1.6, (s.life - s.age) * 1.2) * edge * low * (0.72 + 0.28 * Math.sin(s.age * s.blink)) * 5) / 5 * 255; if (a < 20) continue;
-    if (s.size === 3) { for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) put(x + i, y + j, s.c, a); for (const [i, j] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) put(x + i, y + j, s.c, a * 0.3); }
-    else for (let i = 0; i < s.size; i++) for (let j = 0; j < s.size; j++) put(x + i, y + j, s.c, a);
+    const a = Math.round(Math.min(1, s.age * 1.6, (s.life - s.age) * 1.2) * edge * low * (0.88 + 0.12 * Math.sin(s.age * s.blink)) * 5) / 5 * 255; if (a < 20) continue;
+    for (const [i, j, k] of BLOB[s.size - 1]) put(x + i, y + j, k ? s.c[k - 1] : INK, k ? a : a * 0.75);
   } };
   float(false);
   const t = hand.clock, own = turner(-t * 1.5, t * 0.62, Math.sin(t * 0.7) * 0.25);
