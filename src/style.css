@@ -151,12 +151,7 @@
   .menu .box { width:100%; box-sizing:border-box; padding:2px 6px 8px; margin-top:6px; }
   .menu .box h3 { margin:6px 0 8px !important; }
   .candles { display:flex; justify-content:center; gap:4px; flex-wrap:wrap; }
-  .cand { position:relative; width:44px; height:62px; padding:0; border-width:6px; display:flex; align-items:flex-end; justify-content:center; }
-  .cand .wax { width:14px; height:28px; background:var(--c); box-shadow:inset -4px 0 0 rgba(0,0,0,.3), 0 3px 0 #000; position:relative; margin-bottom:2px; }
-  .cand .wax::before { content:''; position:absolute; left:4px; top:-12px; width:6px; height:9px; background:#ffd23f; box-shadow:0 -3px 0 #ff9f1c; animation:flame .5s steps(2) infinite; }
-  .cand.locked .wax { filter:grayscale(1) brightness(.5); } .cand.locked .wax::before { display:none; }
-  .cand.on { --np:var(--np-gold); }
-  .cand .won { position:absolute; top:-2px; right:0; font-size:12px; color:#9ff3a0; }
+  
   @keyframes flame { 50% { transform:translateY(-2px) scaleX(.8); } }
   .dname { font-size:18px; font-weight:700; margin:8px 0 2px; text-shadow:0 2px 0 #000; }
   .dlist { text-align:left; margin:4px 0 0; padding-left:22px; font-size:13px; line-height:1.4; color:#e4dcf0; }
@@ -222,7 +217,6 @@
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL
-
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
@@ -315,7 +309,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL
-
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
@@ -424,11 +417,10 @@ button:enabled:active{translate:0 2px}
 .menu:not(.main){margin:auto;gap:9px;max-width:568px}
 .menu .box{padding:8px 14px 14px}
 .menu .box h3{font-size:19px;margin:0 0 12px!important}
-.skins,.candles{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
-.cand,.skin{width:100%;min-width:0}
+.skins,.candles{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}.skin{width:100%;min-width:0}
 .skin small{font-size:10px}
-.skin.locked:not(.on),.cand.locked:not(.on){filter:saturate(.42) brightness(.81)}
-.skins .skin.on,.candles .cand.on,.seg button.on,.cell.on{outline:2px solid var(--gold);outline-offset:-2px}
+.skin.locked:not(.on){filter:saturate(.42) brightness(.81)}
+.skins .skin.on,.seg button.on,.cell.on{outline:2px solid var(--gold);outline-offset:-2px}
 .dlist,.detail,.brow,#ov .rules{font-size:15px}
 .dlist{margin:8px auto 0;width:fit-content}
 .skinhint:empty{display:none}
@@ -456,7 +448,7 @@ button:enabled:active{translate:0 2px}
 #sel .st b{font-size:18px}
 @media(min-width:950px){#shophead{top:8px!important;max-width:490px}#ov.menuov:has(.menu:not(.main)){display:flex}}
 @media(max-width:620px){
-.skins{grid-template-columns:repeat(4,1fr)}.skin{height:65px}.skin small{font-size:11px}.cand{height:52px}
+.skins{grid-template-columns:repeat(4,1fr)}.skin{height:65px}.skin small{font-size:11px}
 .menu .box{padding:5px 4px 9px}.candles{gap:1px}
 #bar,#btns{gap:3px}#bossbox{padding:0}#bossname{font-size:13px}#bossnum{font-size:11px;margin:0}#bossnum:before{content:""}
 #lifebox img{width:min(5vw,22px);height:auto}#hearts{flex-wrap:wrap;max-width:17vw}
@@ -477,7 +469,7 @@ button:enabled:active{translate:0 2px}
 #hint{display:none}#ov .mbtns .big{height:40px}.menu.main{gap:12px}.mbtns,.main .prog{width:35vw}
 #help,#all,#tirbox{height:40px}#bar{scale:.85;transform-origin:top}#shophead{top:5px!important}#shoptitle{font-size:15px}#shopsub{font-size:11px}#hud.shop #bar{max-width:94vw}
 }
-@media(prefers-reduced-motion:reduce){button,.cand .wax:before,.ptag.legend,.bump{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){button,.ptag.legend,.bump{animation:none!important;transition:none!important}}
 #toast{max-width:94vw;text-align:center;white-space:normal;text-wrap:balance}
 #bossname{color:color-mix(in srgb,var(--enemy,#fff) 38%,#fff3de)}
 #panel .big{color:#ff9877!important}#panel{padding:6px 10px}
@@ -581,13 +573,12 @@ button:after{content:"";position:absolute;pointer-events:none;border-radius:inhe
 #ov .menu .box{border-radius:10px;background:#28383e;margin:0;padding:12px 16px 15px;box-shadow:inset 0 4px #1f2e34}
 #ov .menu:not(.main)>.big{font-size:28px;width:100%;margin:0;height:50px;min-width:0}
 #ov .menu:not(.main)>.big[data-act=m-start]{height:62px;font-size:36px}
-.candles,.skins{gap:9px}
-.cand,.skin,.grid .cell{border:0;padding:0;--face:#42565d;--lip:#192a31}
+.candles,.skins{gap:9px}.skin,.grid .cell{border:0;padding:0;--face:#42565d;--lip:#192a31}
 .skin{height:84px;gap:6px}.skin small{font-size:17px;color:#fff}.hex{font-size:20px}
-.skin.locked:not(.on),.cand.locked:not(.on){filter:none;--face:#304146;color:#9eb2b6}
+.skin.locked:not(.on){filter:none;--face:#304146;color:#9eb2b6}
 .skin.locked small{color:#98a8ac}
-.skins .skin.on,.candles .cand.on,.cell.on,.seg button.on{outline:none;--face:#158cca;--lip:#0c5b8d;color:white;box-shadow:0 4px var(--lip),inset 0 0 0 3px white}
-.cand .wax{margin-bottom:8px}.dname{font-size:27px;margin-top:15px}.dlist,.skinhint,.bsub,.detail,.detail p,.brow small,.brow span,.pager,.opts label,#ov .rules,#ov .sub,.detail .stars{font-size:20px;line-height:1.12;color:#ecf4f5}
+.skins .skin.on,.cell.on,.seg button.on{outline:none;--face:#158cca;--lip:#0c5b8d;color:white;box-shadow:0 4px var(--lip),inset 0 0 0 3px white}
+.dname{font-size:27px;margin-top:15px}.dlist,.skinhint,.bsub,.detail,.detail p,.brow small,.brow span,.pager,.opts label,#ov .rules,#ov .sub,.detail .stars{font-size:20px;line-height:1.12;color:#ecf4f5}
 .bsub{margin:1px 0 9px}.detail b,.blist.stats .brow span{font-size:24px}
 #ov .book{max-width:730px}
 #ov .book .box{padding:10px 12px}
@@ -611,7 +602,7 @@ button:after{content:"";position:absolute;pointer-events:none;border-radius:inhe
 @media(max-width:650px){
  #ov .menu:not(.main){padding:12px 10px 17px;gap:12px}
  #ov .menu .box{padding:7px 8px 13px}.skins{grid-template-columns:repeat(4,1fr)}.skin{height:68px}.skin small{font-size:16px}
- .candles{gap:5px}.cand{height:52px}
+ .candles{gap:5px}
  .tabs,.seg{gap:5px}.tabs button,.seg button{font-size:clamp(15px,4.4vw,20px);padding:0 3px}
  .book .grid{grid-template-columns:repeat(6,1fr)}.bsub,.detail p,.dlist,.brow small,.brow span,.brow.foe span{font-size:17px}
  #ov .menu h2{font-size:31px}.brow.foe{font-size:18px}.dname{font-size:23px}
@@ -814,7 +805,7 @@ button,button.blue,button.red,button.gold,button.green,button.purple,#ov .menu .
  box-shadow:inset 0 0 0 2px #75ddbf,inset 0 5px #ffffff18,0 4px var(--lip),0 6px #100b20;
 }
 button:disabled,#all:disabled,#sel .go:disabled{--face:#2e2841;--lip:#20182e;color:#988fa8;box-shadow:inset 0 0 0 2px #534768,0 4px var(--lip)}
-#ov .opts .seg button.on,.tabs button.on,.skins .skin.on,.candles .cand.on,.grid .cell.on{
+#ov .opts .seg button.on,.tabs button.on,.skins .skin.on,.grid .cell.on{
  --face:#5c4274;--lip:#301d47;background:var(--face);color:#ffe3ac;box-shadow:inset 0 0 0 2px #edc080,0 4px var(--lip);outline:none}
 button:enabled:active{translate:0 3px}
 button:focus-visible{outline-color:var(--gold)}
@@ -831,8 +822,7 @@ button:focus-visible{outline-color:var(--gold)}
 #ov .menu:not(.main),#interlude{background:#201b35;border:2px solid #c79765;box-shadow:inset 0 0 0 4px #392a4d,0 0 0 4px #120e24,0 10px #0c091ec2;border-radius:6px}
 #ov .menu:not(.main) h2,#ov h2,#interlude h2{color:#ffdb9a}
 #ov .menu .box,.np,#ov .rules,.brow.foe .portrait{background:#29223e;box-shadow:inset 0 2px #49395d,0 4px #110d21;border-radius:5px}
-#ov .menu .box{background:#141229}
-.cand,.skin,.grid .cell,.skin.locked:not(.on),.cand.locked:not(.on){--face:#342b4a;--lip:#191228;background:var(--face);box-shadow:inset 0 2px #584567,0 3px var(--lip)}
+#ov .menu .box{background:#141229}.skin,.grid .cell,.skin.locked:not(.on){--face:#342b4a;--lip:#191228;background:var(--face);box-shadow:inset 0 2px #584567,0 3px var(--lip)}
 .opts input[type=range],#pauseVol{accent-color:#68dbc1}.opts label,.brow small,#ov .bsub,.credit,.skin.locked small{color:#cdbede}
 #ov .menu h3,#ov h3,.detail b{color:var(--jade)}.brow,.inset,#sel .st p,#info,.float.dielabel{background:#18142d}
 #ov .detail,#ov .endstats div{background:#34294b}
@@ -978,7 +968,7 @@ body:not(.title) #tools{top:auto;bottom:max(20px,env(safe-area-inset-bottom))}
  #ov .main .mbtns{width:83vw;top:40vh}
  #ov .menu:not(.main){gap:9px;padding:10px 9px 15px}
  #ov .menu .box h3{font-size:21px;margin-bottom:6px!important}
- .skin{height:57px;gap:2px}.hex{width:30px;height:31px}.cand{height:44px}
+ .skin{height:57px;gap:2px}.hex{width:30px;height:31px}
  #ov .menu:not(.main)>.big{height:39px;font-size:23px}
  #hud #bar #bossbox{padding:5px}
  #hud #lifebox img{width:4.15vw}

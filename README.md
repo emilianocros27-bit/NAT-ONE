@@ -22,6 +22,7 @@ npm test          # 24 jefes, guardado, reto del día, finales, 6 tamaños de pa
 | `src/items.js` | las 150 reliquias y sus efectos |
 | `src/lore.js` | historias de los jefes, logros y consejos |
 | `src/caves.js` | paleta y paisaje de la cueva de cada jefe |
+| `src/relics.js` | los 150 modelos de las reliquias y las velas de dificultad |
 | `src/models.js` | modelos 3D y texturas, todo generado por código |
 | `src/gear.js` | equipo animado de cada jefe |
 | `src/logo.js` | el dado y el nombre del logo |

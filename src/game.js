@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt } from './data.js';
 import { ITEMS, ITEM } from './items.js';
-import { buildBoss, buildRelic, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
+import { buildBoss, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
+import { buildRelic, buildCandle, RELIC_IDS } from './relics.js';
 import { startAudio, setVolumes, playTheme, setIntensity, setHeart, muffle, roar, sfx as playSfx, audioInfo } from './audio.js';
 import { PALETTES, landmark } from './caves.js';
-import { dieGem, dieIcon, drawSpin, spinHand, spinTag, wordmark } from './logo.js';
+import { dieGem, dieIcon, drawSpin, spinHand, spinTag, wordmark, lockIcon } from './logo.js';
 import { LORE, FEATS, COACH } from './lore.js';
 
 /* ---------- constantes ---------- */
@@ -966,7 +967,8 @@ function iconOf(obj, S = 32, rot = [0.3, 0.6, 0], fit = 0.53) {
   return cv.toDataURL();
 }
 const iconCache = {};
-const relicIcon = id => iconCache[id] || (iconCache[id] = iconOf(buildRelic(id, ITEM[id].k).group));
+const relicIcon = id => iconCache[id] || (iconCache[id] = iconOf(buildRelic(id, false).group, 48, [0.22, 0.42, 0], 0.54));
+const candleIcon = d => { const lit = diffOpen(d.id), k = 'vela' + d.id + lit; return iconCache[k] || (iconCache[k] = iconOf(buildCandle(d.id, d.color, lit), 56, [0.16, 0.3, 0], 0.52)); };
 const FAM = new Proxy({}, { get: (_, id) => ITEM[id] && { ...ITEM[id], url: relicIcon(id) } });
 const HEART = [iconOf(buildHeart(false), 12, [0.15, 0.35, 0], 0.56), iconOf(buildHeart(true), 12, [0.15, 0.35, 0], 0.56)];
 const COIN = iconOf(buildCoin(), 16, [0.2, -0.55, 0], 0.56);
@@ -1361,7 +1363,7 @@ function rebuildFams() {
     s.pivot.clear();
     s.id = id; s.mats = []; s.swing = 0;
     if (!id) return;
-    const r = buildRelic(id, ITEM[id].k);
+    const r = buildRelic(id);
     r.group.scale.setScalar(1.3);
     s.pivot.add(r.group);
     s.mats = r.mats;
@@ -2260,7 +2262,7 @@ boxLight.position.set(0, 1.4, 0);
 chestSlot.root.add(boxLight);
 
 function relicHolder(id, scale) {
-  const r = buildRelic(id, ITEM[id].k);
+  const r = buildRelic(id, false);
   r.group.scale.setScalar(scale);
   const c = new THREE.Box3().setFromObject(r.group).getCenter(new THREE.Vector3());
   r.group.position.sub(c);
@@ -2494,7 +2496,7 @@ function updateBox(dt, t) {
     const sel = shopSel && shopSel.kind === 'boxitem' && shopSel.k === k;
     sl.holder.position.set(sl.sx * e, 0.5 + e * (1.55 + Math.abs(sl.sx) * -0.12) + Math.sin(t * 2 + k) * 0.06 * e + (sel ? 0.15 : 0), 0.2 * e);
     sl.holder.scale.setScalar(0.01 + e * (sel ? 1.1 : 1));
-    sl.holder.children[0].rotation.y += dt * (sel ? 2.4 : 0.9);
+    sl.holder.children[0].rotation.y = Math.sin(t * (sel ? 2.6 : 1.1) + k * 1.7) * (sel ? 0.75 : 0.5);   // se mece de frente: siempre se entiende qué es
     if (sl.holder.userData.aura) { sl.holder.userData.aura.rotation.z = t * 2; sl.holder.userData.aura.lookAt(shopCam.position); }
     const em = sel ? 0.25 + Math.sin(t * 6) * 0.15 : 0;
     for (const m of sl.mats) if (!m.userData.e) m.emissive.setScalar(em);
@@ -2541,7 +2543,7 @@ function updateShop(dt, t) {
   for (let sl of shopSlots) {
     if (sl.item) {
       let sel = shopSel && shopSel.kind === 'offer' && shopSel.k === sl.k;
-      sl.item.position.y = sl.itemY + Math.sin(t * 2 + sl.k) * 0.08 + (sel ? 0.15 : 0), sl.item.rotation.y += dt * (sel ? 2.2 : 0.7);
+      sl.item.position.y = sl.itemY + Math.sin(t * 2 + sl.k) * 0.08 + (sel ? 0.15 : 0), sl.item.rotation.set(-0.72, Math.sin(t * (sel ? 2.6 : 1.1) + sl.k * 1.7) * (sel ? 0.75 : 0.5), 0);
       let e = sel ? 0.25 + Math.sin(t * 6) * 0.15 : 0;
       for (let m of sl.mats) m.userData.e || m.emissive.setScalar(e);
     }
@@ -2753,8 +2755,8 @@ function refreshMenu() {
     let D = DIFFS[pickDiff - 1];
     html = `<div class="menu"><h2>Nueva partida</h2>
       <div class="np panel box"><h3>Dificultad</h3>
-        <div class="candles">${DIFFS.map(d => `<button class="cand ${d.id === pickDiff ? 'on' : ''} ${diffOpen(d.id) ? '' : 'locked'}" data-act="diff" data-id="${d.id}" style="--c:${d.color}" aria-label="${d.name}">
-          <span class="wax"></span>${prof.stats['win_d' + d.id] ? '<b class="won">✓</b>' : ''}</button>`).join('')}</div>
+        <div class="candles">${DIFFS.map(d => `<button class="vela ${d.id === pickDiff ? 'on' : ''} ${diffOpen(d.id) ? '' : 'locked'}" data-act="diff" data-id="${d.id}" style="--c:${d.color}" aria-label="${d.name}${diffOpen(d.id) ? '' : ', bloqueada'}" aria-pressed="${d.id === pickDiff}">
+          <img src="${candleIcon(d)}" alt="">${diffOpen(d.id) ? '' : `<i style="background-image:url(${lockIcon})"></i>`}${prof.stats['win_d' + d.id] ? '<b class="won">✓</b>' : ''}</button>`).join('')}</div>
         <p class="dname" style="color:${D.color}">${D.name}</p>
         <ul class="dlist">${DIFFS.slice(0, pickDiff).map(d => `<li style="--c:${d.color}">${d.desc}</li>`).join('')}</ul>
       </div>
@@ -3442,5 +3444,5 @@ window.__game = {
   slotScreen: i => screenOf(dice[i].mesh.position), shelf: () => shelfBox, shopSlots, shopTap, itemScreen: k => camOf(itemPos(shopSlots[k]), shopCam), potionScreen: () => camOf(itemPos(potionSlot), shopCam), startFight, openShop, rebuildFams, setHp: v => { fight.hp = v; updateHud(); },
   fightBoss: (id, f) => { run.floor = f; run.order[f - 1] = id; run.nextTraps = null; leaveShop(); hideOverlay(); startFight(); },
   give: id => { run.fams.push(id); afterFams(); }, get prof() { return prof; }, chestScreen: () => camOf(itemPos(chestSlot), shopCam),
-  hand: spinHand, boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
+  hand: spinHand, icon: relicIcon, relicIds: RELIC_IDS, boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
 };

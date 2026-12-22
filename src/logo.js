@@ -153,3 +153,9 @@ export function wordmark() {
   for (const [i, j, r, nat] of cells) put(i, j, 1, 1, nat ? ['#fffbe8', '#fff3cb', '#ffe9b0', '#ffdb97', '#ffdb97', '#ffd389', '#ffd389', '#f8c67c', '#f8c67c', '#e6a966', '#d8965a'][r] : ['#f0fff8', '#ccffee', '#a8ffe6', '#7cffe0', '#7cffe0', '#62f0d2', '#62f0d2', '#4cdcc2', '#4cdcc2', '#38bfae', '#2ca69b'][r]);
   return cache.word = c.toDataURL();
 }
+
+export const lockIcon = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 10; const g = c.getContext('2d');
+  for (const [o, f] of [[1, '#0b0912'], [0, '']]) LOCK.forEach((r, y) => [...r].forEach((v, x) => { if (v !== '#') return; g.fillStyle = f || (y < 3 ? '#968ab0' : '#cdc0e0'); g.fillRect(x + 1 - o, y + 1 - o, 1 + 2 * o, 1 + 2 * o); }));
+  return c.toDataURL();
+})();
