@@ -1,4 +1,4 @@
-// Logo de NAT ONE: un d20 en pixeles que gira en 3D entre esporas y se puede rodar con el dedo, y el nombre en bloques.
+// Logo de NAT ONE: un d20 en pixeles que gira en 3D entre chispas en órbita y se puede rodar con el dedo, y el nombre en bloques.
 
 /* ---------- el dado: icosaedro dibujado a mano sobre una cuadrícula chica ---------- */
 const G = (1 + Math.sqrt(5)) / 2, norm = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
@@ -73,31 +73,32 @@ function stepHand(dt) {
   hand.turn = qnorm(hand.turn.map((c, i) => c + ((i ? 0 : s) - c) * k));
 }
 
-/* ---------- esporas: cada una con su rumbo, su vida y su tamaño ---------- */
-// tonos hondos: cuerpo y corazón; el borde de tinta los despega del fondo
-const SPORE = [['#8e1f3c', '#d8404e'], ['#8e1f3c', '#d8404e'], ['#5a2a9c', '#9358dc'], ['#5a2a9c', '#9358dc'], ['#7c2470', '#bf48a0'], ['#14665f', '#2fa793'], ['#93431c', '#d97a30']].map(p => p.map(hex)), rnd = (a, b) => a + Math.random() * (b - a);
-const birth = (s = {}, old) => { const a = rnd(0, 6.283), r = rnd(R * 0.8, HALF - 6); return Object.assign(s, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.95, vx: rnd(-5, 5), vy: rnd(-8, 2), way: rnd(0, 6.283), drift: rnd(0.6, 2.6), force: rnd(6, 22), age: old ? rnd(0, 4) : 0, life: rnd(2.2, 7), size: Math.random() < 0.28 ? 3 : Math.random() < 0.65 ? 2 : 1, front: Math.random() < 0.4, blink: rnd(1.5, 6), c: SPORE[(Math.random() * SPORE.length) | 0] }); };
-// cada tamaño en pixeles: 0 borde, 1 cuerpo, 2 corazón
-const BLOB = [['.00.', '0120', '0110', '.00.'], ['.000.', '01110', '01210', '01110', '.000.'], ['..000..', '.01110.', '0112110', '0122110', '0111110', '.01110.', '..000..']].map(m => m.flatMap((r, y) => [...r].flatMap((c, x) => c === '.' ? [] : [[x - (m.length >> 1), y - (m.length >> 1), +c]])));
-let spores = null, img = null, before = 0;
+/* ---------- chispas: los mismos cuadritos que sueltan los dados, en una órbita inclinada y dispareja ---------- */
+// morado, dorado y verde de los efectos de la mesa: [detrás, cuerpo, brillo]
+const SPARK = [['#2d1452', '#5b2a86', '#8a4fd0'], ['#8a5a00', '#b8860b', '#e0b040'], ['#173a22', '#2f6b3a', '#6fae3a']].map(p => p.map(hex)), rnd = (a, b) => a + Math.random() * (b - a);
+const birth = (s = {}, old) => { const life = rnd(2.5, 6.5); return Object.assign(s, { a: rnd(0, 6.283), r: rnd(47, 60) + Math.random() ** 3 * 12, h: (Math.random() + Math.random() - 1) * 13, lean: rnd(-0.2, 0.2), flat: rnd(0.2, 0.4), wob: rnd(0.6, 2.4), amp: rnd(1, 5), kx: 0, ky: 0, vx: 0, vy: 0, age: old ? rnd(0, life) : 0, life, size: Math.random() < 0.3 ? 4 : Math.random() < 0.6 ? 3 : 2, c: SPARK[(Math.random() * 3) | 0] }); };
+let sparks = null, img = null, before = 0;
 export function drawSpin(canvas, time) {
   const g = canvas.getContext('2d'), dt = Math.max(0, Math.min(0.05, (time - before) / 1000)); before = time;
-  if (!img) { img = g.createImageData(N, N); spores = Array.from({ length: 46 }, () => birth({}, true)); }
+  if (!img) { img = g.createImageData(N, N); sparks = Array.from({ length: 64 }, () => birth({}, true)); }
   stepHand(dt);
   const px = img.data; px.fill(0);
   const put = (x, y, c, a = 255) => { if (x < 0 || y < 0 || x >= N || y >= N) return; const i = (y * N + x) * 4; if (a < 255 && px[i + 3] === 255) { const k = a / 255; for (let j = 0; j < 3; j++) px[i + j] += (c[j] - px[i + j]) * k; return; } px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = a; };
   const push = Math.min(1, Math.hypot(hand.vx, hand.vy) / 14);
-  for (const s of spores) {
-    s.age += dt; s.way += rnd(-1, 1) * s.drift * dt * 7;                                    // cambian de rumbo cuando quieren
-    s.vx += (Math.cos(s.way) * s.force - s.vx * 1.1) * dt; s.vy += (Math.sin(s.way) * s.force - 4 - s.vy * 1.1) * dt;
-    if (push > 0.05) { const near = Math.max(0, 1 - Math.hypot(s.x, s.y) / HALF); s.vx += hand.vx * near * 14 * dt * push; s.vy += hand.vy * near * 14 * dt * push; }     // el dado las avienta al rodar
-    s.x += s.vx * dt; s.y += s.vy * dt;
-    if (s.age > s.life || Math.hypot(s.x, s.y) > HALF - 2) birth(s);
+  for (const s of sparks) {
+    s.age += dt; if (s.age > s.life) birth(s);
+    s.a += dt * 1.25 * (52 / s.r) ** 1.5 * (1 + push * 2.5);                                 // las de adentro corren más, como en Saturno
+    const wave = Math.sin(s.age * s.wob + s.r), r = s.r + wave * s.amp, tilt = -0.32 + s.lean, ox = Math.cos(s.a) * r, oy = Math.sin(s.a) * r * s.flat + s.h + wave * 2;
+    s.z = Math.sin(s.a);
+    // al rodar el dado salen aventadas y luego vuelven a su órbita
+    s.vx += (hand.vx * push * 16 - s.kx * 5 - s.vx * 2.4) * dt; s.vy += (hand.vy * push * 16 - s.ky * 5 - s.vy * 2.4) * dt; s.kx += s.vx * dt; s.ky += s.vy * dt;
+    s.x = HALF + ox * Math.cos(tilt) - oy * Math.sin(tilt) + s.kx; s.y = HALF + ox * Math.sin(tilt) + oy * Math.cos(tilt) + s.ky;
   }
-  const float = front => { for (const s of spores) if (s.front === front) {
-    const x = Math.round(HALF + s.x), y = Math.round(HALF + s.y), edge = Math.min(1, (HALF - Math.hypot(s.x, s.y)) / 14), low = Math.max(0, Math.min(1, (HALF + R + 22 - y) / 14));
-    const a = Math.round(Math.min(1, s.age * 1.6, (s.life - s.age) * 1.2) * edge * low * (0.88 + 0.12 * Math.sin(s.age * s.blink)) * 5) / 5 * 255; if (a < 20) continue;
-    for (const [i, j, k] of BLOB[s.size - 1]) put(x + i, y + j, k ? s.c[k - 1] : INK, k ? a : a * 0.75);
+  const float = front => { for (const s of sparks) if (s.z > 0 === front) {
+    // nacen y mueren encogiéndose, igual que en la mesa; las de atrás van más chicas y oscuras
+    const n = Math.round(s.size * Math.min(1, s.age * 2.5, (s.life - s.age) * 1.6) * (front ? 1 : 0.8)); if (n < 1) continue;
+    const x = Math.round(s.x - n / 2), y = Math.round(s.y - n / 2), body = s.c[front ? 1 : 0], top = s.c[front ? 2 : 1]; if (y > HALF + R + 18) continue;
+    for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) { const rim = i < 0 || j < 0 || i === n || j === n; if (rim && (i < 0 || i === n) && (j < 0 || j === n)) continue; put(x + i, y + j, rim ? INK : j < n / 2 ? top : body, rim ? 150 : 255); }
   } };
   float(false);
   const t = hand.clock, own = turner(-t * 1.5, t * 0.62, Math.sin(t * 0.7) * 0.25);
