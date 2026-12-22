@@ -27,24 +27,25 @@ const turner = (yaw, pitch, roll) => {
     return [x * cr - y * sr, x * sr + y * cr, w];
   };
 };
-function paintDie(put, cx, cy, R, spin) {
+function paintDie(put, cx, cy, R, spin, gem) {
   const P = VERT.map(v => { const w = spin(v), k = R * (CAM - 0.5) / (CAM - w[2]); return [cx + w[0] * k, cy - w[1] * k]; }), lines = [];
   for (const f of FACE) {
     const n = spin(f.n), o = spin(f.o); if (n[2] * CAM - dot3(n, o) <= 0.02) continue;
     const [A, B, C] = f.t.map(k => P[k]), den = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(den) < 1) continue;
-    const one = f.num === '1', pal = one ? RED : TONE, lit = Math.max(0, Math.min(5.99, (0.95 - dot3(n, LIGHT)) * 3.6)), t0 = Math.floor(lit), mix = lit - t0;
+    const one = f.num === '1', pal = gem ? gem.pal : one ? RED : TONE, lit = Math.max(0, Math.min(5.99, (0.95 - dot3(n, LIGHT)) * 3.6)), t0 = Math.floor(lit), mix = lit - t0;
     const y0 = Math.floor(Math.min(A[1], B[1], C[1])), y1 = Math.ceil(Math.max(A[1], B[1], C[1])), x0 = Math.floor(Math.min(A[0], B[0], C[0])), x1 = Math.ceil(Math.max(A[0], B[0], C[0]));
     const wide = f.num.length * 4 - 1, cell = one ? 0.105 : 0.075, [fa, fb, fc] = f.flat;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const a = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / den, b = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / den, c = 1 - a - b;
       if (a < 0 || b < 0 || c < 0) continue;
+      if (gem) { put(x, y, pal[t0 + (mix > ((x + y) % 2 ? 0.66 : 0.33) ? 1 : 0)]); continue; }
       const gx = Math.floor((a * fa[0] + b * fb[0] + c * fc[0]) / cell + wide / 2), gy = Math.floor(2.7 - (a * fa[1] + b * fb[1] + c * fc[1]) / cell);
       const on = gy >= 0 && gy < 5 && gx >= 0 && gx < wide && gx % 4 < 3 && DIGITS[f.num[gx >> 2]][gy * 3 + gx % 4] === '1';
       put(x, y, on ? (one ? CREAM : INK) : pal[t0 + (mix > ((x + y) % 2 ? 0.66 : 0.33) ? 1 : 0)]);
     }
     lines.push([A, B], [B, C], [C, A]);
   }
-  for (const [a, b] of lines) { const n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1)); for (let i = 0; i <= n; i++) put(Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n), INK); }
+  for (const [a, b] of lines) { const n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1)); for (let i = 0; i <= n; i++) put(Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n), gem ? gem.seam : INK); }
 }
 
 /* ---------- el dado del logo: gira solo, y con el dedo lo ruedas tú ---------- */
@@ -119,6 +120,19 @@ export function dieIcon() {
 }
 
 const cache = {};
+// un dado tallado en su puro color, para elegir aspecto; bajo llave sale apagado y con candado
+const LOCK = ['..####..', '.##..##.', '.#....#.', '########', '########', '###..###', '###..###', '########'];
+export function dieGem(id, color, seam, locked) {
+  const key = id + (locked ? '-' : '+'); if (cache[key]) return cache[key];
+  const W = 44, c = document.createElement('canvas'); c.width = c.height = W;
+  const g = c.getContext('2d'), base = hex(color), mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), dark = [18, 8, 38], dim = v => locked ? mix(v, [26, 20, 44], 0.6) : v;
+  const pal = [mix(base, [255, 255, 255], 0.62), mix(base, [255, 255, 255], 0.3), base, mix(base, dark, 0.2), mix(base, dark, 0.4), mix(base, dark, 0.58), mix(base, dark, 0.72)].map(dim);
+  const put = (x, y, k) => { g.fillStyle = `rgb(${k})`; g.fillRect(x, y, 1, 1); }, spin = turner(0.12, 0.2, 0.1);
+  for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) paintDie((x, y) => put(x + i, y + j, INK), 22, 22, 19, spin, { pal, seam: INK });     // borde de tinta
+  paintDie(put, 22, 22, 19, spin, { pal, seam: dim(seam ? hex(seam) : mix(base, dark, 0.78)) });
+  if (locked) LOCK.forEach((r, y) => [...r].forEach((v, x) => { if (v === '#') { g.fillStyle = '#0b0912'; g.fillRect(17 + x, 18 + y, 3, 3); } })), LOCK.forEach((r, y) => [...r].forEach((v, x) => v === '#' && put(18 + x, 19 + y, y < 3 ? [150, 138, 176] : [205, 192, 224])));
+  return cache[key] = c.toDataURL();
+}
 const GLYPH = {
   N: ['###..###', '###..###', '####.###', '####.###', '########', '########', '###.####', '###.####', '###..###', '###..###', '###..###'],
   A: ['..####..', '.######.', '###..###', '###..###', '###..###', '########', '########', '###..###', '###..###', '###..###', '###..###'],

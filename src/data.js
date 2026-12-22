@@ -140,8 +140,8 @@ export const SKINS = [
   { id: 'ambar',     name: 'Ámbar',     bg: '#f0b828', fg: '#2a1406' },
   { id: 'jade',      name: 'Jade',      bg: '#2a9a5a', fg: '#eafff0', un: ['wins', 1, 'Gana una partida.'] },
   { id: 'amatista',  name: 'Amatista',  bg: '#7a3ac8', fg: '#f4e8ff', un: ['boxes', 3, 'Abre 3 cajas del mercader.'] },
-  { id: 'obsidiana', name: 'Obsidiana', bg: '#1e1a26', fg: '#ffd23f', un: ['bosses', 18, 'Derrota a 18 jefes distintos.'] },
-  { id: 'oro',       name: 'Oro',       bg: '#e8b830', fg: '#7a1010', un: ['win_d8', 1, 'Gana en la Vela dorada.'] }
+  { id: 'obsidiana', name: 'Obsidiana', bg: '#1e1a26', fg: '#ffd23f', seam: '#a87a1e', un: ['bosses', 18, 'Derrota a 18 jefes distintos.'] },
+  { id: 'oro',       name: 'Oro',       bg: '#e8b830', fg: '#7a1010', seam: '#8a1c14', un: ['win_d8', 1, 'Gana en la Vela dorada.'] }
 ];
 
 const portalArt = (c1, c2) => pixelArt(32, 32, P => {

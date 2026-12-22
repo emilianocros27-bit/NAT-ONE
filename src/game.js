@@ -5,7 +5,7 @@ import { ITEMS, ITEM } from './items.js';
 import { buildBoss, buildRelic, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
 import { startAudio, setVolumes, playTheme, setIntensity, setHeart, muffle, roar, sfx as playSfx, audioInfo } from './audio.js';
 import { PALETTES, landmark } from './caves.js';
-import { dieIcon, drawSpin, spinHand, spinTag, wordmark } from './logo.js';
+import { dieGem, dieIcon, drawSpin, spinHand, spinTag, wordmark } from './logo.js';
 import { LORE, FEATS, COACH } from './lore.js';
 
 /* ---------- constantes ---------- */
@@ -2722,8 +2722,7 @@ function progress() {
 // sello de NAT ONE en chico
 const D20SVG = `<img class="seal" src="${dieIcon()}" alt="">`;
 const lockIco = '<i class="lk"></i>';
-const dieChip = (s, sel) => `<button class="skin ${sel ? 'on' : ''} ${skinOpen(s) ? '' : 'locked'}" data-act="skin" data-id="${s.id}" style="--bg:${s.bg};--fg:${s.fg}">
-  <span class="hex">${skinOpen(s) ? '20' : '?'}</span><small>${s.name}</small></button>`;
+const dieChip = (s, sel) => `<button class="gem ${sel ? 'on' : ''}" data-act="skin" data-id="${s.id}" aria-label="${s.name}${skinOpen(s) ? '' : ', bloqueado'}" aria-pressed="${!!sel}" style="--c:${s.bg}"><img src="${dieGem(s.id, s.bg, s.seam, !skinOpen(s))}" alt=""></button>`;
 function titleScreen() {
   state = 'title';
   leaveShop();
