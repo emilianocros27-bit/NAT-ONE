@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { tinta, inkOf } from './ink.js';
 import { arenaTile, arenaModel } from './arena.js';
 import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt } from './data.js';
 import { ITEMS, ITEM } from './items.js';
@@ -1377,7 +1378,7 @@ function famTrigger(id, text, color = '#ffd23f') {
       u: u
     } = shelfBox,
     el = document.createElement('div');
-  el.className = 'float small', el.textContent = text, el.style.color = color, el.style.left = (cx + (k - 2) * SLOT * u).toFixed(0) + 'px', el.style.top = (cy + (0.9 + k % 2 * 0.55) * u).toFixed(0) + 'px', el.style.animation = 'relicpop 1.1s steps(6) forwards', $('floats').appendChild(el), gameDelay(() => el.remove(), 1150), sfx('relic');
+  el.className = 'float small', el.textContent = text, el.style.color = inkOf(text) || color, el.style.left = (cx + (k - 2) * SLOT * u).toFixed(0) + 'px', el.style.top = (cy + (0.9 + k % 2 * 0.55) * u).toFixed(0) + 'px', el.style.animation = 'relicpop 1.1s steps(6) forwards', $('floats').appendChild(el), gameDelay(() => el.remove(), 1150), sfx('relic');
 }
 let shelfT = 0;
 function updateShelf(dt, t) {
@@ -1553,7 +1554,7 @@ let introT = 0, idleT = 0, coachKey = null;
 function introCard(B) {
   const el = $('intro'), fresh = [];
   const chips = fight.traps.map(k => { if (!prof.told['tr_' + k] && trapOn(k)) { fresh.push(k); prof.told['tr_' + k] = 1; } return `<span class="tag${trapOn(k) ? '' : ' off'}">${TRAPS[k].name}</span>`; }).join('');
-  el.innerHTML = `<small>${run.floor > FLOORS ? 'Infinito · ' : B.final ? 'Jefe final · ' : ''}Piso ${run.floor}</small><b>${B.name}</b><i>${LORE[B.id][0]}</i><div class="chips">${modOf('exile') ? '<span class="tag off">Sin trampas</span>' : chips}</div>${fresh.length ? `<p>${fresh.slice(0, 2).map(k => `<u>${TRAPS[k].name}.</u> ${TRAPS[k].desc}`).join('<br>')}</p>` : ''}`;
+  el.innerHTML = `<small>${run.floor > FLOORS ? 'Infinito · ' : B.final ? 'Jefe final · ' : ''}Piso ${run.floor}</small><b>${B.name}</b><i>${LORE[B.id][0]}</i><div class="chips">${modOf('exile') ? '<span class="tag off">Sin trampas</span>' : chips}</div>${fresh.length ? `<p>${fresh.slice(0, 2).map(k => `<u>${TRAPS[k].name}.</u> ${tinta(TRAPS[k].desc)}`).join('<br>')}</p>` : ''}`;
   el.className = ''; void el.offsetWidth; el.className = 'on';
   clearTimeout(introT); introT = setTimeout(() => { el.className = 'on out'; }, fresh.length ? 5200 : 2600);
   if (fresh.length) saveProf();
@@ -1563,7 +1564,7 @@ function coach(key) {
   const el = $('hint');
   coachKey = key && !prof.told['c_' + key] ? key : null;
   el.classList.toggle('off', !coachKey);
-  if (coachKey) el.innerHTML = COACH[coachKey];
+  if (coachKey) el.innerHTML = tinta(COACH[coachKey]);
 }
 function coachNext() { coach(['tirar', 'runa', 'combo', 'tiradas', 'estante'].find(k => !prof.told['c_' + k])); }
 function coachDone() { if (coachKey) { prof.told['c_' + coachKey] = 1; coachKey = null; saveProf(); } $('hint').classList.add('off'); }
@@ -1613,7 +1614,7 @@ function updateHud() {
   tune();
   saveRun();
   renderMap();
-  $('edict').textContent = bossRule();
+  $('edict').innerHTML = tinta(bossRule());
   $('edict').hidden = !$('edict').textContent;
   document.body.classList.toggle('hasEdict', !!$('edict').textContent && !inShop() && state !== 'end');
   document.body.dataset.mode = state;
@@ -1961,11 +1962,11 @@ function computeDamage() {
   if (cb.crits) if (Rl.critX > 1) {
     let m = Rl.critX ** cb.crits;
     mult *= m, lines.push({
-      text: `CR\xCDTICO x${cb.crits}  x${fmt(m)}`,
+      text: `${cb.crits > 1 ? cb.crits + ' CR\xCDTICOS' : 'CR\xCDTICO'}  x${fmt(m)}`,
       color: '#ff9f1c'
     });
   } else flat += Rl.critFlat * cb.crits, lines.push({
-    text: `CR\xCDTICO x${cb.crits}  +${Rl.critFlat * cb.crits}`,
+    text: `${cb.crits > 1 ? cb.crits + ' CR\xCDTICOS' : 'CR\xCDTICO'}  +${Rl.critFlat * cb.crits}`,
     color: '#ff9f1c'
   });
   return C.nCombo = (cb.trio || cb.pair ? 1 : 0) + (cb.straight ? 1 : 0) + (cb.parity ? 1 : 0), hook('tot', (fn, S) => fn(C, S)), flat += C._flat, mult *= C._mult, lines.push(...C.lines), C.total = Math.max(0, Math.round((sum + flat) * mult)), C.displayBase = sum + flat, C.displayMult = mult, {
@@ -1984,12 +1985,11 @@ function showResult(base, mult, total, pop) {
     if (pop) bumpEl(el);
   }
 }
-function panelLine(text, color, big) {
+function panelLine(text, big) {
   while ($('panel').children.length > 4) $('panel').firstChild.remove();
   const el = document.createElement('div');
   el.className = 'pl' + (big ? ' big' : '');
-  el.textContent = text;
-  if (color) el.style.color = color;
+  el.innerHTML = tinta(text);
   $('panel').appendChild(el);
   $('panel').classList.add('on');
 }
@@ -2009,7 +2009,7 @@ async function resolve() {
   for (const e of R0.ev) {
     const p = e.die.mesh.position.clone(); p.y += 2.1;
     if (e.fam) famTrigger(e.fam, FAM[e.fam].name);
-    floatText(e.text, p, { color: e.color || '#ffd23f', cls: 'small' });
+    floatText(e.text, p, { color: inkOf(e.text) || e.color || '#ffd23f', cls: 'small' });
     await beat(/^x|RUNA/.test(e.text) ? 'mult' : 'step', 330);
   }
   let base = 0, mult = 1;
@@ -2020,8 +2020,8 @@ async function resolve() {
     await beat('step', 190);
   }
   for (const l of R0.lines.slice(1)) {
-    if (l.fam) { famTrigger(l.fam, l.text); panelLine(`${ITEM[l.fam].name} ${l.text}`, '#d3a6ff'); }
-    else panelLine(l.text, l.color);
+    if (l.fam) { famTrigger(l.fam, l.text); panelLine(`${ITEM[l.fam].name} ${l.text}`); }
+    else panelLine(l.text);
     const m = /([x+-])([\d.]+)$/.exec(l.text);
     if (m) { if (m[1] === 'x') mult *= +m[2]; else base += (m[1] === '-' ? -1 : 1) * m[2]; }
     showResult(base, mult, Math.max(0, base * mult), true);
@@ -2441,7 +2441,7 @@ function selectShop(sel) {
     let F = FAM[sel.id];
     icon = F.url, name = F.name, desc = F.desc + ' (tuya)', btn = `<button data-act="sell" data-id="${F.id}" class="go purple">Vender +${coinTag(sellOf(F.id))}</button>`;
   }
-  box_.innerHTML = `<img src="${icon}" alt=""><div class="st"><b>${name}</b><p>${desc}</p></div>${btn}<button class="x" data-act="unsel" aria-label="Volver">\u2715</button>`;
+  box_.innerHTML = `<img src="${icon}" alt=""><div class="st"><b>${name}</b><p>${tinta(desc)}</p></div>${btn}<button class="x" data-act="unsel" aria-label="Volver">\u2715</button>`;
 }
 function openBox(free = false) {
   const n = 3 + modOf('boxN');
@@ -2507,7 +2507,7 @@ function prepNext() {
 // ficha del jefe que sigue: retrato, vida, trampas y qué hace la suya
 function foeCard(B, f, traps, side = '') {
   const own = traps[0];
-  return `<span class="foecard"><img src="${portraitBoss(B.id)}" alt=""><span class="who"><small>Sigue · piso ${f}${f <= FLOORS ? '/' + FLOORS : ''}</small><b>${B.name}</b><span class="life"><i>${floorHp(f, B)}</i> de vida</span></span>${side}</span><span class="tdesc">${traps.map(k => `<i class="tag">${TRAPS[k].name}</i>`).join(' ')} ${TRAPS[own].desc}</span>`;
+  return `<span class="foecard"><img src="${portraitBoss(B.id)}" alt=""><span class="who"><small>Sigue · piso ${f}${f <= FLOORS ? '/' + FLOORS : ''}</small><b>${B.name}</b><span class="life"><i>${floorHp(f, B)}</i> de vida</span></span>${side}</span><span class="tdesc">${traps.map(k => `<i class="tag">${TRAPS[k].name}</i>`).join(' ')} ${tinta(TRAPS[own].desc)}</span>`;
 }
 function enterShop(mode, reward = 0, interest = 0, saved = null) {
   shopInfo = [reward, interest];
@@ -2759,7 +2759,7 @@ function refreshMenu() {
         <div class="candles">${DIFFS.map(d => `<button class="vela ${d.id === pickDiff ? 'on' : ''} ${diffOpen(d.id) ? '' : 'locked'}" data-act="diff" data-id="${d.id}" style="--c:${d.color}" aria-label="${d.name}${diffOpen(d.id) ? '' : ', bloqueada'}" aria-pressed="${d.id === pickDiff}">
           <img src="${candleIcon(d)}" alt="">${diffOpen(d.id) ? '' : `<i style="background-image:url(${lockIcon})"></i>`}${prof.stats['win_d' + d.id] ? '<b class="won">✓</b>' : ''}</button>`).join('')}</div>
         <p class="dname" style="color:${D.color}">${D.name}</p>
-        <ul class="dlist">${DIFFS.slice(0, pickDiff).map(d => `<li style="--c:${d.color}">${d.desc}</li>`).join('')}</ul>
+        <ul class="dlist">${DIFFS.slice(0, pickDiff).map(d => `<li style="--c:${d.color}">${tinta(d.desc)}</li>`).join('')}</ul>
       </div>
       <div class="np panel box"><h3>Tus dados</h3><div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
         <p class="skinhint" id="skinhint"></p></div>
@@ -2841,7 +2841,7 @@ function bookHtml(P) {
     let won = prof.beat[b.id];
     return `<div class="brow foe ${won ? '' : 'dim'}"><div class="portrait">${won ? `<img alt="" src="${portraitBoss(b.id)}">` : '?'}</div><b>${won ? b.name : '???'}</b><span>${b.final ? 'Jefe final · piso 8' : `Pisos ${b.piso[0]}-${b.piso[1]}`}</span>
         <small>${won ? b.traps.map(k => TRAPS[k].name).join(' + ') : 'Derrótalo para registrarlo'}</small>${won ? `<p><em>${LORE[b.id][0]}.</em> ${LORE[b.id][1]}</p>` : ''}</div>`;
-  }).join('')}</div>`;else if (bookTab === 'mesa') body = `<p class="bsub">Lo que te puede salir en la mesa de cada jefe.</p><div class="blist">${BOARD.map(([k, tile, name, desc]) => `<div class="brow foe thing"><div class="portrait"><img src="${boardIcon(k, tile)}" alt=""></div><b>${name || TRAPS[k].name}</b><small>${desc || TRAPS[k].desc}</small><p><em>${k === 'runa' ? 'En todas las mesas.' : BOSSES.filter(b => b.traps.includes(k)).map(b => b.name).join(' · ')}</em></p></div>`).join('')}</div>`;else if (bookTab === 'diffs') body = `<p class="bsub">Gana con una vela para encender la siguiente. Los efectos se suman.</p><div class="blist">${DIFFS.map(d => `<div class="brow foe candle ${diffOpen(d.id) ? '' : 'off'}"><div class="portrait"><img src="${candleIcon(d)}" alt=""></div><b style="color:${d.id === 4 ? '#a99cc0' : d.color}">${d.name}</b><span>${prof.stats['win_d' + d.id] ? 'Ganada ✓' : diffOpen(d.id) ? 'Encendida' : 'Bloqueada'}</span><small>${d.desc}</small></div>`).join('')}</div>`;else if (bookTab === 'feats') body = `<p class="bsub">${P.parts[4][0]} / ${FEATS.length} logros</p><div class="blist">${FEATS.map(f => { const v = Math.min(prof.stats[f.un[0]] || 0, f.un[1]), ok = v >= f.un[1]; return `<div class="brow feat ${ok ? '' : 'dim'}"><b>${ok ? '◆' : '◇'} ${f.name}</b><span>${ok ? '' : `${v}/${f.un[1]}`}</span><small>${f.desc}</small></div>`; }).join('')}</div>`;else if (bookTab === 'skins') body = `<div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
+  }).join('')}</div>`;else if (bookTab === 'mesa') body = `<p class="bsub">Lo que te puede salir en la mesa de cada jefe.</p><div class="blist">${BOARD.map(([k, tile, name, desc]) => `<div class="brow foe thing"><div class="portrait"><img src="${boardIcon(k, tile)}" alt=""></div><b>${name || TRAPS[k].name}</b><small>${tinta(desc || TRAPS[k].desc)}</small><p><em>${k === 'runa' ? 'En todas las mesas.' : BOSSES.filter(b => b.traps.includes(k)).map(b => b.name).join(' · ')}</em></p></div>`).join('')}</div>`;else if (bookTab === 'diffs') body = `<p class="bsub">Gana con una vela para encender la siguiente. Los efectos se suman.</p><div class="blist">${DIFFS.map(d => `<div class="brow foe candle ${diffOpen(d.id) ? '' : 'off'}"><div class="portrait"><img src="${candleIcon(d)}" alt=""></div><b style="color:${d.id === 4 ? '#a99cc0' : d.color}">${d.name}</b><span>${prof.stats['win_d' + d.id] ? 'Ganada ✓' : diffOpen(d.id) ? 'Encendida' : 'Bloqueada'}</span><small>${tinta(d.desc)}</small></div>`).join('')}</div>`;else if (bookTab === 'feats') body = `<p class="bsub">${P.parts[4][0]} / ${FEATS.length} logros</p><div class="blist">${FEATS.map(f => { const v = Math.min(prof.stats[f.un[0]] || 0, f.un[1]), ok = v >= f.un[1]; return `<div class="brow feat ${ok ? '' : 'dim'}"><b>${ok ? '◆' : '◇'} ${f.name}</b><span>${ok ? '' : `${v}/${f.un[1]}`}</span><small>${f.desc}</small></div>`; }).join('')}</div>`;else if (bookTab === 'skins') body = `<div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
       <div class="blist">${SKINS.filter(s => s.un).map(s => `<div class="brow ${skinOpen(s) ? '' : 'dim'}"><b>${s.name} ${skinOpen(s) ? '✓' : ''}</b><small>${s.un[2]}</small></div>`).join('')}</div>`;else {
     let S = prof.stats;
     body = `<div class="blist stats">${[['Partidas', S.runs], ['Victorias', S.wins], ['Piso más alto', S.floor], ['Jefes derrotados', S.bosses], ['Tiradas', S.throws], ['Mejor tirada', S.dmg], ['Combos', S.combos], ['Runas pisadas', S.runes], ['Cajas abiertas', S.boxes], ['Piezas únicas', S.legend], ['Reliquias vendidas', S.sold], ['Sietes', S.sevens], ['Pifias', S.fumbles], ['Veintes naturales', S.nat20], ['Jefes sin daño', S.flawless], ['Retos del día', S.dailies]].map(([k, v]) => `<div class="brow"><b>${k}</b><span>${v || 0}</span></div>`).join('')}</div>
@@ -2857,7 +2857,7 @@ function bookDetail() {
   if (!it) return '<p class="bsub">Toca una casilla.</p>';
   if (!prof.seen[it.id]) return unlocked(it) ? `<b>???</b><p>${it.f === 4 ? 'Solo sale en cajas del mercader.' : 'Aún no la has visto.'}</p>`
     : `<b>Bloqueada</b><p>${it.un[2]} <span class="pg">(${Math.min(prof.stats[it.un[0]] || 0, it.un[1])}/${it.un[1]})</span></p>`;
-  return `<b>${it.name}</b><p>${it.desc}</p>`;
+  return `<b>${it.name}</b><p>${tinta(it.desc)}</p>`;
 }
 // de uno en uno: nunca tapan la mesa
 let newsBusy = false;
@@ -2952,7 +2952,7 @@ canvas.addEventListener('pointerdown', i => {
     let n = run && relicAt(i.clientX, i.clientY);
     if (n) {
       let s = FAM[n.id];
-      $('info').innerHTML = `<img src="${s.url}" alt=""><div><b>${s.name}</b><p>${s.desc}</p></div>`, $('info').classList.add('on'), clearTimeout(infoTimer), infoTimer = setTimeout(() => $('info').classList.remove('on'), 3200), n.swing = 0.7, sfx('pop');
+      $('info').innerHTML = `<img src="${s.url}" alt=""><div><b>${s.name}</b><p>${tinta(s.desc)}</p></div>`, $('info').classList.add('on'), clearTimeout(infoTimer), infoTimer = setTimeout(() => $('info').classList.remove('on'), 3200), n.swing = 0.7, sfx('pop');
     }
     return;
   }
@@ -3309,9 +3309,9 @@ function openPause(view = 'pause') {
     bindVols();
   } else if (view === 'guide') {
     pauseSheet.innerHTML = `<h2>Cómo jugar</h2><div class="manual"><p>Desliza cada dado hacia arriba o pulsa Lanzar para tirar todos. Gira el dedo en círculos antes de soltar para dar efecto.</p>
-  <p>Usa las runas para multiplicar el daño. Un 1 es una pifia. Un par da ×1.5, un trío ×3 y una escalera suma 15.</p>
+  <p>${tinta('Usa las runas para multiplicar el daño. Un 1 es una pifia. Un par da x1.5, un trío x3 y una escalera suma 15.')}</p>
   <p>Si agotas las tiradas, el jefe te quita un corazón. Toca las reliquias del estante para consultar sus efectos.</p>
-  ${!inShop() ? fight.traps.map(t => '<p><b>' + TRAPS[t].name + (trapOn(t) ? '' : ' (inactiva)') + '</b> ' + TRAPS[t].desc + '</p>').join('') : '<p>Selecciona un objeto para inspeccionarlo. La campana renueva las ofertas.</p>'}
+  ${!inShop() ? fight.traps.map(t => '<p><b>' + TRAPS[t].name + (trapOn(t) ? '' : ' (inactiva)') + '</b> ' + tinta(TRAPS[t].desc) + '</p>').join('') : '<p>Selecciona un objeto para inspeccionarlo. La campana renueva las ofertas.</p>'}
   <p class="keyhelp">P o Esc para pausar · M para sonido · F para pantalla completa · Espacio para lanzar</p></div>${back}`;
   } else {
     pauseSheet.innerHTML = `<h2>${restart ? '¿Reiniciar partida?' : '¿Salir al menú?'}</h2><p>${restart ? 'Perderás la partida actual. Tu colección y tus desbloqueos se conservan.' : 'Tu partida se queda guardada. Retómala con Continuar.'}</p>${btn('pause', 'Cancelar', 'primary')}${btn(restart ? 'again' : 'home', restart ? 'Reiniciar' : 'Salir al menú', 'danger')}`;

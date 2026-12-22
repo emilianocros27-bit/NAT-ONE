@@ -276,3 +276,10 @@ body.intro #ov .main .mbtns{opacity:0;translate:0 18px;transition:none}
 #ov .brow.foe:is(.candle,.thing){grid-template-columns:62px 1fr auto}#ov .brow.foe:is(.candle,.thing) .portrait,#ov .brow.foe:is(.candle,.thing) .portrait img{width:60px;height:60px}#ov .brow.foe.thing b{grid-column:2/-1}
 @media(orientation:landscape) and (min-width:920px){#shopui #shophead .store-sign,#shopui #shophead #shoptitle,#shopsub .tdesc{display:none}#shopui #shophead #shopsub{margin-top:0}}
 @media(orientation:portrait) and (max-height:700px){.pick #shopsub .tdesc{display:none}}
+
+/* colores fijos (ver ink.js): verde = número de los dados, violeta rosado = multiplicador */
+:root{--dado:#86ec6a;--mult:#f294ff}
+.n-dado,.n-mult{font-style:normal;color:var(--dado)!important}.n-mult{color:var(--mult)!important}
+.float.dielabel,.float.dielabel.count,#hud #bar .equation #baseVal{color:var(--dado)!important}
+#hud #bar .equation #mulVal{color:var(--mult)!important}
+#panel .pl{color:#fff6dc}.float.dmg{color:#ffcf72}
