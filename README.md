@@ -1,4 +1,4 @@
-# NAT ONE · Dados del Abismo
+# NAT ONE
 
 Roguelike de dados 3D en pixel art. Lanzas tres d20 sobre una mesa, esquivas las trampas del jefe y compras reliquias entre pelea y pelea. Pensado primero para celular.
 
@@ -24,6 +24,7 @@ npm test          # 24 jefes, guardado, reto del día, finales, 6 tamaños de pa
 | `src/caves.js` | paleta y paisaje de la cueva de cada jefe |
 | `src/models.js` | modelos 3D y texturas, todo generado por código |
 | `src/gear.js` | equipo animado de cada jefe |
+| `src/logo.js` | el dado y el nombre del logo |
 | `src/audio.js` | música por capas, efectos y voces, todo sintetizado |
 | `src/style.css`, `src/nat.css` | interfaz base; identidad NAT ONE y HUD de celular |
 
