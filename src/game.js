@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { tinta, inkOf } from './ink.js';
+import { tinta, oro, inkOf } from './ink.js';
 import { arenaTile, arenaModel } from './arena.js';
 import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt } from './data.js';
 import { ITEMS, ITEM } from './items.js';
@@ -2441,7 +2441,7 @@ function selectShop(sel) {
     let F = FAM[sel.id];
     icon = F.url, name = F.name, desc = F.desc + ' (tuya)', btn = `<button data-act="sell" data-id="${F.id}" class="go purple">Vender +${coinTag(sellOf(F.id))}</button>`;
   }
-  box_.innerHTML = `<img src="${icon}" alt=""><div class="st"><b>${name}</b><p>${tinta(desc)}</p></div>${btn}<button class="x" data-act="unsel" aria-label="Volver">\u2715</button>`;
+  box_.innerHTML = `<img src="${icon}" alt=""><div class="st"><b>${name}</b><p>${tinta(desc)}</p></div>${btn.replace('Te faltan óbolos', oro)}<button class="x" data-act="unsel" aria-label="Volver">\u2715</button>`;
 }
 function openBox(free = false) {
   const n = 3 + modOf('boxN');
@@ -2841,7 +2841,7 @@ function bookHtml(P) {
     let won = prof.beat[b.id];
     return `<div class="brow foe ${won ? '' : 'dim'}"><div class="portrait">${won ? `<img alt="" src="${portraitBoss(b.id)}">` : '?'}</div><b>${won ? b.name : '???'}</b><span>${b.final ? 'Jefe final · piso 8' : `Pisos ${b.piso[0]}-${b.piso[1]}`}</span>
         <small>${won ? b.traps.map(k => TRAPS[k].name).join(' + ') : 'Derrótalo para registrarlo'}</small>${won ? `<p><em>${LORE[b.id][0]}.</em> ${LORE[b.id][1]}</p>` : ''}</div>`;
-  }).join('')}</div>`;else if (bookTab === 'mesa') body = `<p class="bsub">Lo que te puede salir en la mesa de cada jefe.</p><div class="blist">${BOARD.map(([k, tile, name, desc]) => `<div class="brow foe thing"><div class="portrait"><img src="${boardIcon(k, tile)}" alt=""></div><b>${name || TRAPS[k].name}</b><small>${tinta(desc || TRAPS[k].desc)}</small><p><em>${k === 'runa' ? 'En todas las mesas.' : BOSSES.filter(b => b.traps.includes(k)).map(b => b.name).join(' · ')}</em></p></div>`).join('')}</div>`;else if (bookTab === 'diffs') body = `<p class="bsub">Gana con una vela para encender la siguiente. Los efectos se suman.</p><div class="blist">${DIFFS.map(d => `<div class="brow foe candle ${diffOpen(d.id) ? '' : 'off'}"><div class="portrait"><img src="${candleIcon(d)}" alt=""></div><b style="color:${d.id === 4 ? '#a99cc0' : d.color}">${d.name}</b><span>${prof.stats['win_d' + d.id] ? 'Ganada ✓' : diffOpen(d.id) ? 'Encendida' : 'Bloqueada'}</span><small>${tinta(d.desc)}</small></div>`).join('')}</div>`;else if (bookTab === 'feats') body = `<p class="bsub">${P.parts[4][0]} / ${FEATS.length} logros</p><div class="blist">${FEATS.map(f => { const v = Math.min(prof.stats[f.un[0]] || 0, f.un[1]), ok = v >= f.un[1]; return `<div class="brow feat ${ok ? '' : 'dim'}"><b>${ok ? '◆' : '◇'} ${f.name}</b><span>${ok ? '' : `${v}/${f.un[1]}`}</span><small>${f.desc}</small></div>`; }).join('')}</div>`;else if (bookTab === 'skins') body = `<div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
+  }).join('')}</div>`;else if (bookTab === 'mesa') body = `<p class="bsub">Lo que te puede salir en la mesa de cada jefe.</p><div class="blist">${BOARD.map(([k, tile, name, desc]) => `<div class="brow foe thing"><div class="portrait"><img src="${boardIcon(k, tile)}" alt=""></div><b>${name || TRAPS[k].name}</b><small>${tinta(desc || TRAPS[k].desc)}</small><p><em>${k === 'runa' ? 'En todas las mesas.' : BOSSES.filter(b => b.traps.includes(k)).map(b => b.name).join(' · ')}</em></p></div>`).join('')}</div>`;else if (bookTab === 'diffs') body = `<p class="bsub">Gana con una vela para encender la siguiente. Los efectos se suman.</p><div class="blist">${DIFFS.map(d => `<div class="brow foe candle ${diffOpen(d.id) ? '' : 'off'}"><div class="portrait"><img src="${candleIcon(d)}" alt=""></div><b style="color:${d.id === 4 ? '#a99cc0' : d.color}">${d.name}</b><span>${prof.stats['win_d' + d.id] ? 'Ganada ✓' : diffOpen(d.id) ? 'Encendida' : 'Bloqueada'}</span><small>${tinta(d.desc)}</small></div>`).join('')}</div>`;else if (bookTab === 'feats') body = `<p class="bsub">${P.parts[4][0]} / ${FEATS.length} logros</p><div class="blist">${FEATS.map(f => { const v = Math.min(prof.stats[f.un[0]] || 0, f.un[1]), ok = v >= f.un[1]; return `<div class="brow feat ${ok ? '' : 'dim'}"><b>${ok ? '◆' : '◇'} ${f.name}</b><span>${ok ? '' : `${v}/${f.un[1]}`}</span><small>${oro(f.desc)}</small></div>`; }).join('')}</div>`;else if (bookTab === 'skins') body = `<div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
       <div class="blist">${SKINS.filter(s => s.un).map(s => `<div class="brow ${skinOpen(s) ? '' : 'dim'}"><b>${s.name} ${skinOpen(s) ? '✓' : ''}</b><small>${s.un[2]}</small></div>`).join('')}</div>`;else {
     let S = prof.stats;
     body = `<div class="blist stats">${[['Partidas', S.runs], ['Victorias', S.wins], ['Piso más alto', S.floor], ['Jefes derrotados', S.bosses], ['Tiradas', S.throws], ['Mejor tirada', S.dmg], ['Combos', S.combos], ['Runas pisadas', S.runes], ['Cajas abiertas', S.boxes], ['Piezas únicas', S.legend], ['Reliquias vendidas', S.sold], ['Sietes', S.sevens], ['Pifias', S.fumbles], ['Veintes naturales', S.nat20], ['Jefes sin daño', S.flawless], ['Retos del día', S.dailies]].map(([k, v]) => `<div class="brow"><b>${k}</b><span>${v || 0}</span></div>`).join('')}</div>
@@ -2856,7 +2856,7 @@ function bookDetail() {
   const it = bookSel && ITEM[bookSel];
   if (!it) return '<p class="bsub">Toca una casilla.</p>';
   if (!prof.seen[it.id]) return unlocked(it) ? `<b>???</b><p>${it.f === 4 ? 'Solo sale en cajas del mercader.' : 'Aún no la has visto.'}</p>`
-    : `<b>Bloqueada</b><p>${it.un[2]} <span class="pg">(${Math.min(prof.stats[it.un[0]] || 0, it.un[1])}/${it.un[1]})</span></p>`;
+    : `<b>Bloqueada</b><p>${oro(it.un[2])} <span class="pg">(${Math.min(prof.stats[it.un[0]] || 0, it.un[1])}/${it.un[1]})</span></p>`;
   return `<b>${it.name}</b><p>${tinta(it.desc)}</p>`;
 }
 // de uno en uno: nunca tapan la mesa

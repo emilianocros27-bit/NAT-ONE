@@ -278,8 +278,9 @@ body.intro #ov .main .mbtns{opacity:0;translate:0 18px;transition:none}
 @media(orientation:portrait) and (max-height:700px){.pick #shopsub .tdesc{display:none}}
 
 /* colores fijos (ver ink.js): verde = número de los dados, violeta rosado = multiplicador */
-:root{--dado:#86ec6a;--mult:#f294ff}
+:root{--dado:#86ec6a;--mult:#f294ff;--oro:#ffc93c}
 .n-dado,.n-mult{font-style:normal;color:var(--dado)!important}.n-mult{color:var(--mult)!important}
 .float.dielabel,.float.dielabel.count,#hud #bar .equation #baseVal{color:var(--dado)!important}
 #hud #bar .equation #mulVal{color:var(--mult)!important}
 #panel .pl{color:#fff6dc}.float.dmg{color:#ffcf72}
+.n-oro{font-style:normal;color:var(--oro)!important}
