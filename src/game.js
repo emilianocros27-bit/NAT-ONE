@@ -3048,7 +3048,7 @@ function frame(now) {
     return;
   }
   let dt = Math.min(0.05, (now - last) / 1000);
-  if (state === 'title' && now - spunAt > 38) { spunAt = now; const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; document.querySelectorAll('canvas.spin').forEach(c => drawSpin(c, quiet ? 0 : now)); }
+  if (state === 'title' && now - spunAt > 38) { spunAt = now; document.querySelectorAll('canvas.spin').forEach(c => drawSpin(c, now)); }
   if (hitStop > 0) { hitStop -= dt; dt *= 0.06; }              // el golpe congela la imagen un instante
   painFx = Math.max(0, painFx - dt * 2.6);
   postMat.uniforms.pain.value = opt().shake ? painFx * painFx : 0;
