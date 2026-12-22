@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { arenaTile, arenaModel } from './arena.js';
 import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt } from './data.js';
 import { ITEMS, ITEM } from './items.js';
 import { buildBoss, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
@@ -337,6 +338,7 @@ const top = new THREE.Mesh(new THREE.BoxGeometry(W + RIM * 2, 1.2, D + RIM * 2),
   mat.rotation.x = -Math.PI / 2;
   mat.position.set(0, 0.003, ZC);
   mat.receiveShadow = true;
+  mat.renderOrder = top.renderOrder = -3;                  // primero que todo: los hoyos de arena.js se abren encima
   scene.add(mat);
   top.userData.cloth = mat.material;
 }
@@ -992,11 +994,10 @@ let camShake = 0;
 function bossSlam(onImpact) { bossAnim.slamT = 0; bossAnim.onSlam = onImpact; }
 
 /* ---------- la mesa del jefe: runas y trampas (casillas, objetos con física y fuerzas) ---------- */
-const TILE_TEX = Object.fromEntries(['rune', 'spikes', 'pit', 'web', 'ice', 'lava', 'portalA', 'portalB'].map(k => [k, spriteTex(tileArt[k]())]));
+const TILE_TEX = Object.fromEntries(['rune'].map(k => [k, spriteTex(tileArt[k]())]));
 const zoneGroup = new THREE.Group();
 scene.add(zoneGroup);
 let zones = [];
-const spikeGeo = new THREE.ConeGeometry(0.22, 0.6, 4), spikeMat = new THREE.MeshToonMaterial({ color: 0x9a94a4, gradientMap: grad });
 const mHaz = new CANNON.Material('haz');
 world.addContactMaterial(new CANNON.ContactMaterial(mDie, mHaz, { friction: 0.1, restitution: 0.6 }));
 const hz = { bodies: [], wind: 0, tilt: 0, pend: null, tents: [], magnet: null, t: 0 };
@@ -1046,23 +1047,18 @@ function placeTable() {
     if (TILE_SIZE[type]) {
       let size = TILE_SIZE[type] * (type === 'rune' && modOf('runeSize') || 1),
         [x, z] = spot(size / 2 + 0.2),
-        m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-          map: TILE_TEX[type],
-          alphaTest: 0.5,
-          depthWrite: !1,
-          transparent: false,
-          blending: type === 'ice' || type === 'web' ? 5 : 1,
-          opacity: type === 'ice' ? 0.85 : 1
-        }));
-      if (m.rotation.x = -Math.PI / 2, m.position.set(x, 0.02 + zones.length * 0.001, z), m.renderOrder = 1, zoneGroup.add(m), type === 'spikes') for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-        let s = new THREE.Mesh(spikeGeo, spikeMat);
-        s.position.set(x + (a - 1) * 0.75, 0.3, z + (b - 1) * 0.75), s.castShadow = !0, zoneGroup.add(s);
-      }
+        m, tick;
+      if (type === 'rune') {                               // las runas son marcas en el tapete: siguen planas
+        m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: TILE_TEX.rune, alphaTest: 0.5, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02 + zones.length * 0.001, z); m.renderOrder = 1;
+      } else { ({ group: m, tick } = arenaTile(type, k)); m.position.set(x, 0, z); }
+      zoneGroup.add(m);
       zones.push({
         type: type,
         x: x,
         z: z,
         mesh: m,
+        tick,
         half: size / 2
       });
       continue;
@@ -1259,7 +1255,7 @@ function updateHazards(dt, t) {
   }
   for (const z of zones) {
     if (z.type === 'lava' && Math.random() < dt * 6) emit(z.x + (Math.random() - 0.5) * 2, 0.2, z.z + (Math.random() - 0.5) * 2, { n: 2, speed: 1, vy: 3, life: 0.6, size: 2, grav: 2, drag: 1, pal: PAL.ember });
-    if ((z.type === 'portalA' || z.type === 'portalB') && z.mesh) z.mesh.rotation.z = t * (z.type === 'portalA' ? 1.5 : -1.5);
+    z.tick?.(t);
   }
   // mesa inclinada: la cámara se ladea un poco hacia el lado bajo
   const roll = hz.tilt && trapOn('inclina') && camera.aspect >= 1 ? -hz.tilt * 0.03 : 0;
@@ -1309,6 +1305,7 @@ const shortPhone = matchMedia('(max-height:550px) and (min-aspect-ratio:3/2)');
 const sideLayout = matchMedia('(min-width:920px) and (min-aspect-ratio:7/5)');
 function layoutShelf() {
   $('shophead').style.top = ($('bar').getBoundingClientRect().bottom + 14).toFixed(0) + 'px';
+  $('news').style.top = inShop() && innerWidth < innerHeight ? ($('shophead').getBoundingClientRect().bottom + 10).toFixed(0) + 'px' : '';   // los avisos no tapan la ficha
   let w = innerWidth,
     h = innerHeight,
     portrait = w < h;
@@ -2134,7 +2131,7 @@ let offers = [], rerollCost = 1, shopSel = null, box = null, boxUsed = false, fr
 const POTION = { name: 'Poción de sangre', price: 4, url: iconOf(buildPotion(), 32, [0.2, 0.5, 0]) };
 const potionHeal = () => Math.max(1, modOf('potionHeal'));
 const BELL = { name: 'Campana del mercader', desc: 'Cambia las 3 reliquias de la mesa por otras.', url: iconOf(buildBell().group, 32, [0.25, 0.5, 0]) };
-const BOX = { name: 'Caja del mercader', desc: 'Ábrela y elige 1 de 3 reliquias. A veces trae una LEGENDARIA, que solo sale aquí.', url: iconOf(buildChest().group, 32, [0.3, 0.6, 0]) };
+const BOX = { name: 'Caja del mercader', desc: 'Ábrela y elige 1 de 3 reliquias. Algunas solo salen aquí.', url: iconOf(buildChest().group, 32, [0.3, 0.6, 0]) };
 const boxPrice = () => Math.max(1, 4 - modOf('boxDisc') + (diffAt(7) ? 1 : 0));
 const priceOf = id => Math.max(0, ITEM[id].p + (diffAt(7) ? 1 : 0) - modOf('discount'));
 const sellOf = id => ITEM[id].f === 4 ? 5 : modOf('sellFull') ? ITEM[id].p : Math.floor(ITEM[id].p / 2);
@@ -2397,8 +2394,7 @@ function renderTags() {
       if (state === 'pick') { txt = '<span>GRATIS</span>'; cls = 'free'; }
       else { txt = priceTag(pr) + (F.heart ? '<span class="ht">-1♥</span>' : ''); if (run.gold < pr) cls = 'no'; }
     } else if (kind === 'boxitem') {
-      const L = ITEM[sl.id].f === 4;
-      txt = `<span>${L ? 'LEGENDARIA' : ['', 'COMÚN', 'POCO COMÚN', 'RARA'][ITEM[sl.id].f]}</span>`; cls = L ? 'legend' : 'free';
+      txt = '<span>ELIGE</span>'; cls = 'free';
     } else if (kind === 'potion') { txt = priceTag(POTION.price); if (run.gold < POTION.price || run.hearts >= run.maxHearts) cls = 'no'; }
     else if (kind === 'chest') { txt = priceTag(boxPrice()); if (run.gold < boxPrice()) cls = 'no'; }
     else { txt = priceTag(rerollCost); if (run.gold < rerollCost) cls = 'no'; }
@@ -2407,7 +2403,6 @@ function renderTags() {
   if (!box) shopSlots.filter(sl => sl.sold).forEach(sl => tags.push(`<div class="ptag sold" data-k="${sl.k}">VENDIDO</div>`));
   $('ptags').innerHTML = tags.join('');
 }
-const FREQ_NAME = ['', 'Común', 'Poco común', 'Rara', 'Legendaria'];
 function offerList() {
   return '<div class="wares">' + shopSlots.filter(item => item.id && !item.sold).map(item => {
     const relic = ITEM[item.id],
@@ -2429,9 +2424,9 @@ function selectShop(sel) {
   if (sel.kind === 'offer' || sel.kind === 'boxitem') {
     let id = sel.kind === 'offer' ? shopSlots[sel.k].id : box.slots[sel.k].id,
       F = FAM[id];
-    icon = F.url, name = `${F.name} <i class="fq f${F.f}">${FREQ_NAME[F.f]}</i>`, desc = F.desc;
+    icon = F.url, name = F.name, desc = F.desc;
     let full = run.fams.length >= MAX_FAM;
-    if (sel.kind === 'boxitem') btn = `<button data-act="takebox" data-k="${sel.k}" class="go ${F.f === 4 ? 'gold' : 'green'}" ${full ? 'disabled' : ''}>${full ? 'Estante lleno' : 'Tomar'}</button>`;else if (state === 'pick') btn = `<button data-act="pick" data-id="${id}" class="go green">Elegir</button>`;else {
+    if (sel.kind === 'boxitem') btn = `<button data-act="takebox" data-k="${sel.k}" class="go green" ${full ? 'disabled' : ''}>${full ? 'Estante lleno' : 'Tomar'}</button>`;else if (state === 'pick') btn = `<button data-act="pick" data-id="${id}" class="go green">Elegir</button>`;else {
       let pr = priceOf(id),
         poor = run.gold < pr,
         weak = F.heart && run.hearts <= F.heart,
@@ -2457,10 +2452,6 @@ function openBox(free = false) {
     const { holder, mats } = relicHolder(id, 1.2);
     const g = new THREE.Group();
     g.add(holder);
-    if (ITEM[id].f === 4) {                                      // aura dorada de las legendarias
-      const aura = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.DoubleSide }));
-      g.add(aura); g.userData.aura = aura;
-    }
     g.position.set(0, 0.5, 0); g.scale.setScalar(0.01);
     chestSlot.root.add(g);
     return { kind: 'boxitem', id, holder: g, mats, k, sx: (k - (n - 1) / 2) * (n > 3 ? 1.2 : 1.5) };
@@ -2502,7 +2493,6 @@ function updateBox(dt, t) {
     sl.holder.position.set(sl.sx * e, 0.5 + e * (1.55 + Math.abs(sl.sx) * -0.12) + Math.sin(t * 2 + k) * 0.06 * e + (sel ? 0.15 : 0), 0.2 * e);
     sl.holder.scale.setScalar(0.01 + e * (sel ? 1.1 : 1));
     sl.holder.children[0].rotation.y = Math.sin(t * (sel ? 2.6 : 1.1) + k * 1.7) * (sel ? 0.75 : 0.5);   // se mece de frente: siempre se entiende qué es
-    if (sl.holder.userData.aura) { sl.holder.userData.aura.rotation.z = t * 2; sl.holder.userData.aura.lookAt(shopCam.position); }
     const em = sel ? 0.25 + Math.sin(t * 6) * 0.15 : 0;
     for (const m of sl.mats) if (!m.userData.e) m.emissive.setScalar(em);
   });
@@ -2514,12 +2504,18 @@ function prepNext() {
   run.nextTraps = trapsFor(f, bossOf(f));
   return bossOf(f);
 }
+// ficha del jefe que sigue: retrato, vida, trampas y qué hace la suya
+function foeCard(B, f, traps, side = '') {
+  const own = traps[0];
+  return `<span class="foecard"><img src="${portraitBoss(B.id)}" alt=""><span class="who"><small>Sigue · piso ${f}${f <= FLOORS ? '/' + FLOORS : ''}</small><b>${B.name}</b><span class="life"><i>${floorHp(f, B)}</i> de vida</span></span>${side}</span><span class="tdesc">${traps.map(k => `<i class="tag">${TRAPS[k].name}</i>`).join(' ')} ${TRAPS[own].desc}</span>`;
+}
 function enterShop(mode, reward = 0, interest = 0, saved = null) {
   shopInfo = [reward, interest];
-  if (state = mode, hideOverlay(), rerollCost = modOf('freeReroll') ? 0 : 1, boxUsed = !1, freeBoxDone = !1, box = null, setOffers(saved ? saved.ids : pickOffers(3)), potionSlot.root.visible = bellSlot.root.visible = mode === 'shop', $('shophead').querySelector('.store-sign').textContent = mode === 'pick' ? 'REGALO' : 'TIENDA', $('shoptitle').textContent = mode === 'pick' ? 'El mercader' : 'El mercader', mode === 'pick') $('shopsub').innerHTML = 'Elige una reliquia gratis para empezar el descenso.';else {
+  if (state = mode, hideOverlay(), rerollCost = modOf('freeReroll') ? 0 : 1, boxUsed = !1, freeBoxDone = !1, box = null, setOffers(saved ? saved.ids : pickOffers(3)), potionSlot.root.visible = bellSlot.root.visible = mode === 'shop', $('shophead').querySelector('.store-sign').textContent = mode === 'pick' ? 'REGALO' : 'TIENDA', $('shoptitle').textContent = mode === 'pick' ? 'El mercader' : 'El mercader', mode === 'pick') $('shopsub').innerHTML = `<span class="say">Elige una reliquia gratis para empezar el descenso.</span>${foeCard(bossOf(1), 1, bossOf(1).traps)}`;else {
     let nb = saved && run.nextTraps ? bossOf(run.floor + 1) : prepNext();
-    $('shopsub').innerHTML = `${reward ? `<span class="loot">Botín ${coinTag('+' + reward)}${interest ? ` Interés ${coinTag('+' + interest)}` : ''}</span>` : ''}<span class="nextfoe"><img src="${portraitBoss(nb.id)}" alt=""><span>Sigue <b>${nb.name}</b><small>${run.nextTraps.map(k => TRAPS[k].name).join(' · ')}</small></span></span>`;
+    $('shopsub').innerHTML = foeCard(nb, run.floor + 1, run.nextTraps, reward ? `<span class="won"><small>Botín</small><b>${coinTag('+' + reward)}</b>${interest ? `<small>Interés</small><b>${coinTag('+' + interest)}</b>` : ''}</span>` : '');
   }
+  $('shophead').classList.toggle('pick', mode === 'pick');
   if (saved) {
     rerollCost = saved.rerollCost; boxUsed = saved.boxUsed; freeBoxDone = saved.freeBoxDone;
     shopSlots.forEach((sl, k) => { if (saved.sold[k]) { sl.sold = true; sl.root.clear(); sl.item = null; sl.mats = []; } });
@@ -2674,7 +2670,7 @@ document.addEventListener('click', i => {
       {
         let n = box && box.slots[+e.dataset.k];
         if (!n || run.fams.length >= MAX_FAM) break;
-        run.fams.push(n.id), afterFams(), famTrigger(n.id, ITEM[n.id].f === 4 ? '¡LEGENDARIA!' : '¡Tuya!', ITEM[n.id].f === 4 ? '#ffd23f' : void 0), ITEM[n.id].f === 4 && (stat('legend'), camShake = 0.4), sfx('buy'), closeBox();
+        run.fams.push(n.id), afterFams(), famTrigger(n.id, '¡Tuya!'), ITEM[n.id].f === 4 && stat('legend'), sfx('buy'), closeBox();
         break;
       }
     case 'skipbox':
@@ -2804,7 +2800,18 @@ const VOLS = [['mus', 'Música'], ['vol', 'Efectos']];
 function bindVols() {
   for (const [k] of VOLS) { const v = $(k); if (v) v.oninput = () => { opt()[k] = +v.value; opt().mute = 0; $(k + 'v').textContent = v.value; applyVolume(); syncControls(); saveProf(); }; if (v && k === 'vol') v.onchange = () => sfx('settle', { n: 14 }); }
 }
-const TABS = [['items', 'Reliquias'], ['bosses', 'Jefes'], ['diffs', 'Velas'], ['skins', 'Dados'], ['feats', 'Logros'], ['stats', 'Récords']];
+const TABS = [['items', 'Reliquias'], ['bosses', 'Jefes'], ['mesa', 'Mesa'], ['diffs', 'Velas'], ['skins', 'Dados'], ['feats', 'Logros'], ['stats', 'Récords']];
+// objetos de la mesa: [trampa, casilla de arena.js o nada si es un objeto, nombre, descripción]
+const BOARD = [['runa', 'rune', 'Runa', 'Un dado que se detenga sobre una runa vale el doble.'], ['pinchos', 'spikes'], ['foso', 'pit'], ['telarana', 'web'], ['hielo', 'ice'], ['lava', 'lava'], ['portales', 'portalA'], ['hongos', ''], ['muros', ''], ['bombas', ''], ['pendulo', ''], ['tentaculo', ''], ['iman', '']];
+const boardIcon = (k, tile) => iconCache['mesa' + k] || (iconCache['mesa' + k] = iconOf(boardModel(k, tile), 64, [0.62, 0.35, 0], 0.5));
+function boardModel(k, tile) {
+  if (k === 'runa') { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: TILE_TEX.rune, alphaTest: 0.5 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; const g = new THREE.Group(); g.add(m); return arenaModel(null, g); }
+  if (tile) return arenaModel(tile);
+  const o = buildHazard({ hongos: 'hongo', muros: 'muro', bombas: 'bomba' }[k] || k);
+  if (k === 'pendulo') { o.children.slice().forEach(c => c.position.y > 3 && o.remove(c)); return o; }
+  if (k === 'hongos') o.scale.setScalar(1.5); if (k === 'bombas') o.scale.setScalar(1.7);
+  return arenaModel(null, o);
+}
 const PER_PAGE = 30;
 const portraits = new Map();
 function portraitBoss(id) {
@@ -2825,7 +2832,7 @@ function bookHtml(P) {
       <div class="grid">${list.map(it => {
       let seen = prof.seen[it.id],
         open = unlocked(it);
-      return `<button aria-label="${seen ? it.name : open ? 'Reliquia sin descubrir' : 'Reliquia bloqueada'}" class="cell f${it.f} ${bookSel === it.id ? 'on' : ''} ${seen ? '' : 'unseen'}" data-act="bk-item" data-id="${it.id}">
+      return `<button aria-label="${seen ? it.name : open ? 'Reliquia sin descubrir' : 'Reliquia bloqueada'}" class="cell ${bookSel === it.id ? 'on' : ''} ${seen ? '' : 'unseen'}" data-act="bk-item" data-id="${it.id}">
           ${seen ? `<img src="${relicIcon(it.id)}" alt="">` : open ? '<span class="q">?</span>' : lockIco}</button>`;
     }).join('')}</div>
       <div class="pager"><button data-act="bk-page" data-v="-1" ${bookPage ? '' : 'disabled'}>\u25C0</button><span>${bookPage + 1} / ${pages}</span><button data-act="bk-page" data-v="1" ${bookPage < pages - 1 ? '' : 'disabled'}>\u25B6</button></div>
@@ -2834,10 +2841,10 @@ function bookHtml(P) {
     let won = prof.beat[b.id];
     return `<div class="brow foe ${won ? '' : 'dim'}"><div class="portrait">${won ? `<img alt="" src="${portraitBoss(b.id)}">` : '?'}</div><b>${won ? b.name : '???'}</b><span>${b.final ? 'Jefe final · piso 8' : `Pisos ${b.piso[0]}-${b.piso[1]}`}</span>
         <small>${won ? b.traps.map(k => TRAPS[k].name).join(' + ') : 'Derrótalo para registrarlo'}</small>${won ? `<p><em>${LORE[b.id][0]}.</em> ${LORE[b.id][1]}</p>` : ''}</div>`;
-  }).join('')}</div>`;else if (bookTab === 'diffs') body = `<p class="bsub">Gana con una vela para encender la siguiente. Los efectos se suman.</p><div class="blist">${DIFFS.map(d => `<div class="brow ${diffOpen(d.id) ? '' : 'dim'}"><b style="color:${d.color}">${d.name} ${prof.stats['win_d' + d.id] ? '✓' : ''}</b><small>${d.desc}</small></div>`).join('')}</div>`;else if (bookTab === 'feats') body = `<p class="bsub">${P.parts[4][0]} / ${FEATS.length} logros</p><div class="blist">${FEATS.map(f => { const v = Math.min(prof.stats[f.un[0]] || 0, f.un[1]), ok = v >= f.un[1]; return `<div class="brow feat ${ok ? '' : 'dim'}"><b>${ok ? '◆' : '◇'} ${f.name}</b><span>${ok ? '' : `${v}/${f.un[1]}`}</span><small>${f.desc}</small></div>`; }).join('')}</div>`;else if (bookTab === 'skins') body = `<div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
+  }).join('')}</div>`;else if (bookTab === 'mesa') body = `<p class="bsub">Lo que te puede salir en la mesa de cada jefe.</p><div class="blist">${BOARD.map(([k, tile, name, desc]) => `<div class="brow foe thing"><div class="portrait"><img src="${boardIcon(k, tile)}" alt=""></div><b>${name || TRAPS[k].name}</b><small>${desc || TRAPS[k].desc}</small><p><em>${k === 'runa' ? 'En todas las mesas.' : BOSSES.filter(b => b.traps.includes(k)).map(b => b.name).join(' · ')}</em></p></div>`).join('')}</div>`;else if (bookTab === 'diffs') body = `<p class="bsub">Gana con una vela para encender la siguiente. Los efectos se suman.</p><div class="blist">${DIFFS.map(d => `<div class="brow foe candle ${diffOpen(d.id) ? '' : 'off'}"><div class="portrait"><img src="${candleIcon(d)}" alt=""></div><b style="color:${d.id === 4 ? '#a99cc0' : d.color}">${d.name}</b><span>${prof.stats['win_d' + d.id] ? 'Ganada ✓' : diffOpen(d.id) ? 'Encendida' : 'Bloqueada'}</span><small>${d.desc}</small></div>`).join('')}</div>`;else if (bookTab === 'feats') body = `<p class="bsub">${P.parts[4][0]} / ${FEATS.length} logros</p><div class="blist">${FEATS.map(f => { const v = Math.min(prof.stats[f.un[0]] || 0, f.un[1]), ok = v >= f.un[1]; return `<div class="brow feat ${ok ? '' : 'dim'}"><b>${ok ? '◆' : '◇'} ${f.name}</b><span>${ok ? '' : `${v}/${f.un[1]}`}</span><small>${f.desc}</small></div>`; }).join('')}</div>`;else if (bookTab === 'skins') body = `<div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
       <div class="blist">${SKINS.filter(s => s.un).map(s => `<div class="brow ${skinOpen(s) ? '' : 'dim'}"><b>${s.name} ${skinOpen(s) ? '✓' : ''}</b><small>${s.un[2]}</small></div>`).join('')}</div>`;else {
     let S = prof.stats;
-    body = `<div class="blist stats">${[['Partidas', S.runs], ['Victorias', S.wins], ['Piso más alto', S.floor], ['Jefes derrotados', S.bosses], ['Tiradas', S.throws], ['Mejor tirada', S.dmg], ['Combos', S.combos], ['Runas pisadas', S.runes], ['Cajas abiertas', S.boxes], ['Legendarias', S.legend], ['Reliquias vendidas', S.sold], ['Sietes', S.sevens], ['Pifias', S.fumbles], ['Veintes naturales', S.nat20], ['Jefes sin daño', S.flawless], ['Retos del día', S.dailies]].map(([k, v]) => `<div class="brow"><b>${k}</b><span>${v || 0}</span></div>`).join('')}</div>
+    body = `<div class="blist stats">${[['Partidas', S.runs], ['Victorias', S.wins], ['Piso más alto', S.floor], ['Jefes derrotados', S.bosses], ['Tiradas', S.throws], ['Mejor tirada', S.dmg], ['Combos', S.combos], ['Runas pisadas', S.runes], ['Cajas abiertas', S.boxes], ['Piezas únicas', S.legend], ['Reliquias vendidas', S.sold], ['Sietes', S.sevens], ['Pifias', S.fumbles], ['Veintes naturales', S.nat20], ['Jefes sin daño', S.flawless], ['Retos del día', S.dailies]].map(([k, v]) => `<div class="brow"><b>${k}</b><span>${v || 0}</span></div>`).join('')}</div>
       ${prof.hist.length ? `<h3>Últimas partidas</h3><div class="blist">${prof.hist.map(h => `<div class="brow run"><img src="${portraitBoss(h.foe)}" alt=""><b>${h.win ? 'Victoria' : 'Piso ' + h.floor}</b><span>${h.daily ? 'Reto ' + h.daily.slice(5) : DIFFS[h.diff - 1].name}</span><small>Mejor tirada ${h.best} · ${h.fams.length} reliquias</small></div>`).join('')}</div>` : ''}
       <p class="bsub">Libro al ${P.pct}%: reliquias ${P.parts[0][0]}/${P.parts[0][1]} \xB7 jefes ${P.parts[1][0]}/${P.parts[1][1]} \xB7 velas ${P.parts[2][0]}/${P.parts[2][1]} \xB7 dados ${P.parts[3][0]}/${P.parts[3][1]}</p>`;
   }
@@ -2848,10 +2855,9 @@ function bookHtml(P) {
 function bookDetail() {
   const it = bookSel && ITEM[bookSel];
   if (!it) return '<p class="bsub">Toca una casilla.</p>';
-  const stars = '★'.repeat(it.r) + '☆'.repeat(5 - it.r);
-  if (!prof.seen[it.id]) return unlocked(it) ? `<b>???</b><p>${FREQ_NAME[it.f]}. ${it.f === 4 ? 'Solo sale en cajas del mercader.' : 'Aún no la has visto.'}</p>`
+  if (!prof.seen[it.id]) return unlocked(it) ? `<b>???</b><p>${it.f === 4 ? 'Solo sale en cajas del mercader.' : 'Aún no la has visto.'}</p>`
     : `<b>Bloqueada</b><p>${it.un[2]} <span class="pg">(${Math.min(prof.stats[it.un[0]] || 0, it.un[1])}/${it.un[1]})</span></p>`;
-  return `<b>${it.name}</b> <i class="fq f${it.f}">${FREQ_NAME[it.f]}</i> <span class="stars">${stars}</span><p>${it.desc}</p>`;
+  return `<b>${it.name}</b><p>${it.desc}</p>`;
 }
 // de uno en uno: nunca tapan la mesa
 let newsBusy = false;

@@ -329,7 +329,7 @@ const FRONT = { una_ogro: -0.42, corona_exilio: -0.42, libro_cuentas: -0.3, grim
 const W_MAX = 1.02, H_MAX = 1.18;
 const CACHE = {};
 // une todas las piezas del mismo material en una sola malla: menos trabajo para el celular
-function fuse(root) {
+export function fuse(root) {
   root.updateMatrixWorld(true);
   const by = new Map();
   const add = (mat, g) => by.has(mat) ? by.get(mat).push(g) : by.set(mat, [g]);

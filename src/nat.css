@@ -52,10 +52,6 @@ body.strike .calculation{animation:strike .5s steps(6)}
 #map .inf{font-size:22px;color:#ffd389}
 
 /* tienda */
-#shopsub .loot{display:block;margin-bottom:3px}
-.nextfoe{display:flex;align-items:center;gap:9px;text-align:left}
-.nextfoe img{width:42px;height:42px;image-rendering:pixelated;background:#0f1021;border-radius:3px;flex:none}
-.nextfoe b{font-weight:400;color:#ffe3b5}.nextfoe small{display:block;font-size:inherit;color:#cdbede}
 
 /* menús */
 #ov .main{isolation:isolate}
@@ -161,8 +157,7 @@ button,button.blue,button.red,button.gold,button.green,button.purple,button:disa
 .tabs button.on,.seg button.on,.skins .skin.on,.grid .cell.on,#ov .opts .seg button.on{--face:#d08a3c!important;--lip:#7c4826!important;color:#fff6dc!important}
 .grid .cell,.skin,.tabs button,.seg button,#tools button{clip-path:var(--soft)!important}
 .grid .cell,.skin{box-shadow:inset 0 -4px var(--lip)!important}
-.mbtns small,.tag,#hud #traps .tag,#intro .tag,.ptag,.float.dielabel,#portrait,.slayer img,.brow img,.nextfoe img{clip-path:var(--soft);border-radius:0}
-button:enabled:active{translate:0 3px;box-shadow:inset 0 -2px var(--lip)!important}
+.mbtns small,.tag,#hud #traps .tag,#intro .tag,.ptag,.float.dielabel,#portrait,.slayer img,.brow img,button:enabled:active{translate:0 3px;box-shadow:inset 0 -2px var(--lip)!important}
 button:focus-visible{outline:none!important;box-shadow:inset 0 0 0 3px #fff6dc!important}
 #btns,#shopbar,.mbtns,#tools,.pair{filter:drop-shadow(0 5px 0 #05030e88)}
 #hud:not(.idle){border:0!important}
@@ -261,3 +256,23 @@ body.intro #ov .main .mbtns{opacity:0;translate:0 18px;transition:none}
 #ov .foes li{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;font-size:17px;line-height:1;text-align:center}
 #ov .foes img{width:54px;height:54px;image-rendering:pixelated;background:#17122a;clip-path:var(--soft)}#ov .foes .last img{background:#5a1424}#ov .foes .last span{color:#ffd389}
 #ov .foes i{position:absolute;top:-5px;left:calc(50% - 35px);min-width:20px;padding:2px 0;font-style:normal;font-size:16px;color:#17122a;background:#ffd389;clip-path:var(--soft)}
+
+/* ficha del jefe que sigue, dentro del panel del mercader */
+#shopsub .say{display:block;margin-bottom:8px}
+#shopsub .foecard{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;text-align:left}
+#shopsub .foecard>img{width:64px;height:64px;image-rendering:pixelated;background:#17122a}
+#shopsub .who{display:grid;gap:3px;line-height:1}
+#shopsub small{font-size:17px;color:#b9a8dc}
+#shopsub .who b{font-weight:400;font-size:25px;color:#ffe3b5}#shopsub .life i{font-style:normal;color:#ff6f86;font-size:22px}
+#shopsub .won{display:grid;grid-template-columns:auto auto;align-items:center;gap:6px 9px;line-height:1;padding:9px 12px;background:#17122a;clip-path:var(--soft)}
+#shopsub .won b{font-weight:400;font-size:23px;color:#ffd389;white-space:nowrap}
+#shopsub .tag{display:inline-block;font-style:normal;font-size:17px;padding:2px 8px;background:#4a3a72;color:#fff6dc}
+#shopsub .tdesc{display:block;margin-top:9px;text-align:left;font-size:18px;line-height:1.2;color:#d9cbed}
+@media(orientation:portrait){#shopui #shophead:not(.pick) #shoptitle{display:none}#shopui #shophead{padding-bottom:14px}}
+@media(orientation:landscape){#shopsub .foecard{grid-template-columns:auto 1fr;gap:8px}#shopsub .foecard>img{width:52px;height:52px}#shopsub .who b{font-size:20px}#shopsub .won{grid-column:1/-1;grid-template-columns:none;grid-auto-flow:column;justify-content:center;align-items:center;gap:8px;padding:6px 10px}}
+@media(orientation:landscape) and (max-height:560px){#shopsub .tdesc,#shopsub .say{display:none}#shopsub small,#shopsub .life{font-size:14px}#shopsub .foecard>img{width:44px;height:44px}#shopsub .who b{font-size:17px}}
+/* Colección: velas apagadas en gris y maquetas de la mesa */
+.brow.foe.candle.off .portrait img{filter:grayscale(1) brightness(.75)}.brow.foe.candle.off b{color:#8d83a6!important}.brow.foe.candle.off small{color:#9c92b4}
+#ov .brow.foe:is(.candle,.thing){grid-template-columns:62px 1fr auto}#ov .brow.foe:is(.candle,.thing) .portrait,#ov .brow.foe:is(.candle,.thing) .portrait img{width:60px;height:60px}#ov .brow.foe.thing b{grid-column:2/-1}
+@media(orientation:landscape) and (min-width:920px){#shopui #shophead .store-sign,#shopui #shophead #shoptitle,#shopsub .tdesc{display:none}#shopui #shophead #shopsub{margin-top:0}}
+@media(orientation:portrait) and (max-height:700px){.pick #shopsub .tdesc{display:none}}

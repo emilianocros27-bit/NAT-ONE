@@ -49,7 +49,7 @@ export const FEATS = [
   ['f_inf', 'Sin fondo', 'Llega al piso 12 en modo infinito.', 'floor', 12],
   ['f_oro', 'Bolsillos pesados', 'Junta 40 óbolos.', 'gold', 40],
   ['f_caja', 'Curiosidad', 'Abre 10 cajas del mercader.', 'boxes', 10],
-  ['f_ley', 'Pieza única', 'Consigue una reliquia legendaria.', 'legend', 1],
+  ['f_ley', 'Pieza única', 'Consigue una reliquia que solo sale en cajas.', 'legend', 1],
   ['f_jefes', 'Media galería', 'Derrota a 12 jefes distintos.', 'bosses', 12],
   ['f_jefes24', 'Bestiario completo', 'Derrota a los 24 jefes.', 'bosses', 24],
   ['f_reto', 'Cita con la casa', 'Termina un reto del día.', 'dailies', 1],

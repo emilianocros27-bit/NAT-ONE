@@ -144,50 +144,12 @@ export const SKINS = [
   { id: 'oro',       name: 'Oro',       bg: '#e8b830', fg: '#7a1010', seam: '#8a1c14', un: ['win_d8', 1, 'Gana en la Vela dorada.'] }
 ];
 
-const portalArt = (c1, c2) => pixelArt(32, 32, P => {
-  P.ell(16, 16, 15.5, 15.5, c2); P.ell(16, 16, 13, 13, '#140a24');
-  for (let k = 0; k < 40; k++) { const a = k * 0.45, r = 2 + k * 0.28; P.rect(16 + Math.cos(a) * r, 16 + Math.sin(a) * r, 2, 2, k % 2 ? c1 : c2); }
-}, null);
-
 /* casillas de la mesa (32x32) */
 export const tileArt = {
   rune: () => pixelArt(32, 32, P => {
     P.ell(16, 16, 15, 15, '#8a4fd0'); P.ell(16, 16, 13, 13, null); P.ell(16, 16, 12, 12, '#5b2a86'); P.ell(16, 16, 10.5, 10.5, null);
     P.line(16, 6, 16, 26, '#a070ff', 2); P.line(9, 12, 23, 20, '#a070ff', 2); P.line(9, 20, 23, 12, '#a070ff', 2);
     for (const [x, y] of [[16, 1], [16, 30], [1, 16], [30, 16]]) P.rect(x - 1, y - 1, 2, 2, '#e0c0ff');
-  }, null),
-  spikes: () => pixelArt(32, 32, P => {
-    P.rect(0, 0, 32, 32, '#2a2430'); P.rect(1, 1, 30, 30, '#3a3440');
-    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
-      const cx = 6 + x * 10, cy = 6 + y * 10;
-      P.tri(cx - 4, cy + 4, cx + 4, cy + 4, cx, cy - 5, '#8a8494');
-      P.tri(cx, cy + 4, cx + 4, cy + 4, cx, cy - 5, '#5a5464');
-      P.px(cx, cy - 4, '#d8d0e0');
-    }
-    P.px(4, 26, '#7a1a18'); P.px(5, 26, '#7a1a18'); P.px(25, 14, '#7a1a18');
-  }, null),
-  web: () => pixelArt(32, 32, P => {
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; P.line(16, 16, 16 + Math.cos(a) * 15, 16 + Math.sin(a) * 15, '#d8d8e8'); }
-    for (const r of [4, 8, 12]) for (let k = 0; k < 8; k++) {
-      const a = k / 8 * Math.PI * 2, b = (k + 1) / 8 * Math.PI * 2;
-      P.line(16 + Math.cos(a) * r, 16 + Math.sin(a) * r, 16 + Math.cos(b) * r, 16 + Math.sin(b) * r, '#b8b8c8');
-    }
-  }, null),
-  ice: () => pixelArt(32, 32, P => {
-    P.ell(16, 16, 15.5, 15.5, '#a8d8f0'); P.ell(15, 15, 12, 12, '#c8ecff');
-    P.line(6, 10, 16, 16, '#ffffff'); P.line(16, 16, 26, 12, '#ffffff'); P.line(16, 16, 14, 28, '#80b8e0'); P.line(16, 16, 22, 26, '#80b8e0');
-    P.rect(9, 7, 2, 2, '#ffffff'); P.rect(22, 20, 2, 2, '#ffffff');
-  }, null),
-  lava: () => pixelArt(32, 32, P => {
-    P.ell(16, 16, 15.5, 15.5, '#3a1008'); P.ell(16, 16, 13, 13, '#c83a10'); P.ell(15, 15, 9, 9, '#ff7a20'); P.ell(14, 14, 5, 4, '#ffd040');
-    for (const [x, y] of [[8, 20], [22, 9], [20, 22]]) P.ell(x, y, 2, 2, '#ffd040');
-    for (const [x, y] of [[5, 13], [25, 18], [13, 26]]) P.rect(x, y, 3, 2, '#3a1008');
-  }, null),
-  portalA: () => portalArt('#c070ff', '#5b2a86'),
-  portalB: () => portalArt('#ffb040', '#8a3a10'),
-  pit: () => pixelArt(32, 32, P => {
-    P.ell(16, 16, 15.5, 15.5, '#3a2a1a'); P.ell(16, 16, 13.5, 13.5, '#2d1452');
-    P.ell(16, 16, 11, 11, '#140a24'); P.ell(16, 16, 7, 7, '#050308');
   }, null)
 };
 

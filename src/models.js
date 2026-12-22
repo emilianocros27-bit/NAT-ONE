@@ -1175,24 +1175,40 @@ export function buildHazard(type) {
   const g = new THREE.Group();
   switch (type) {
     case 'hongo': {                                    // hongo saltarín (radio 0.75)
-      add(g, Cy(0.32, 0.42, 0.9, 7), M({ map: noise('#e8dcc0', '#c8bca0', '#fff4dc', 8) }), 0, 0.45, 0);
-      const cap = paint(16, 8, P => { P.rect(0, 0, 16, 8, '#d02a6a'); for (const [x, y] of [[2, 2], [8, 1], [12, 4], [5, 5], [14, 1]]) P.rect(x, y, 2, 2, '#f4efe6'); });
-      add(g, facet(new THREE.SphereGeometry(0.8, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2)), M({ map: cap, emissive: '#300818' }), 0, 0.85, 0).scale.y = 0.75;
-      add(g, Cy(0.78, 0.78, 0.08, 9), M({ color: '#f0d0e0' }), 0, 0.86, 0);
+      const stem = M({ map: noise('#e8dcc0', '#c8bca0', '#fff4dc', 8) }), cap = M({ map: noise('#d8286a', '#b01c54', '#f04a88'), emissive: '#300818' }), dot = M({ color: '#fff4e0', emissive: '#403830' });
+      add(g, facet(new THREE.LatheGeometry([[0.44, 0], [0.34, 0.2], [0.29, 0.5], [0.36, 0.92]].map(p => new THREE.Vector2(...p)), 9)), stem);
+      add(g, facet(new THREE.LatheGeometry([[0.3, 0.72], [0.8, 0.8], [0.86, 0.94], [0.74, 1.2], [0.46, 1.42], [0, 1.52]].map(p => new THREE.Vector2(...p)), 11)), cap);
+      add(g, Cy(0.5, 0.36, 0.09, 10), M({ color: '#f4d8c8' }), 0, 0.6, 0);                                 // falda
+      for (let k = 0; k < 12; k++) add(g, B(0.44, 0.07, 0.03), stem, Math.cos(k * 0.524) * 0.54, 0.74, Math.sin(k * 0.524) * 0.54, 0, -k * 0.524, 0.12);   // laminillas
+      for (const [a, y, r, s] of [[0.4, 1.12, 0.78, 0.17], [1.7, 1.2, 0.73, 0.2], [2.9, 1.08, 0.8, 0.15], [4.1, 1.18, 0.74, 0.19], [5.3, 1.1, 0.79, 0.16], [1, 1.42, 0.42, 0.15], [3.5, 1.43, 0.4, 0.16], [5, 1.44, 0.36, 0.12]]) add(g, S(s, 7, 5), dot, Math.cos(a) * r, y, Math.sin(a) * r).scale.y = 0.7;
+      const kid = new THREE.Group(); kid.position.set(0.52, 0, 0.42); kid.rotation.z = -0.25; g.add(kid);
+      add(kid, Cy(0.08, 0.11, 0.3, 6), stem, 0, 0.15, 0); add(kid, facet(new THREE.SphereGeometry(0.22, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2)), cap, 0, 0.27, 0);
       break;
     }
-    case 'muro': {                                     // muro de huesos 3 x 1.2 x 0.5
-      const bone = M({ map: noise('#e8e0d0', '#c8c0b0', '#a8a090', 8, 0.4) });
-      add(g, B(3, 1.2, 0.5), bone, 0, 0.6, 0);
-      for (let k = 0; k < 4; k++) add(g, B(0.5, 0.42, 0.52), M({ map: paint(8, 8, P => { P.rect(0, 0, 8, 8, '#e8e0d0'); P.rect(1, 2, 2, 2, '#141018'); P.rect(5, 2, 2, 2, '#141018'); P.rect(3, 5, 2, 1, '#141018'); }) }), -1.1 + k * 0.73, 1.0, 0.02);
+    case 'muro': {                                     // muro de huesos 3 x 1.5 x 0.5
+      const bone = M({ map: noise('#e8e0d0', '#c8c0b0', '#fff8e8', 8, 0.35) }), old = M({ map: noise('#c4b89c', '#a0947c', '#dcd0b4', 8, 0.35) }), ink = M({ color: '#160e1e' });
+      const femur = (x, y, z, l, m, rz = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); o.rotation.z = rz; g.add(o); add(o, Cy(0.09, 0.09, l, 6), m, 0, 0, 0, 0, 0, Math.PI / 2); for (const s of [-1, 1]) for (const v of [-1, 1]) add(o, S(0.13, 6, 4), m, s * l / 2, v * 0.09, 0); };
+      for (const [y, off] of [[0.14, 0], [0.38, 0.3], [0.62, -0.2]]) for (const z of [-0.14, 0.14]) { femur(-0.78 + off * 0.6, y, z, 1.25, z > 0 ? bone : old, 0.04); femur(0.74 + off * 0.6, y, z, 1.25, z > 0 ? old : bone, -0.05); }
+      for (let k = 0; k < 4; k++) {                    // fila de calaveras arriba
+        const o = new THREE.Group(); o.position.set(-1.1 + k * 0.73, 1.0, 0.03); o.rotation.set(0.05, (k * 7 % 5 - 2) * 0.12, (k % 2 ? 1 : -1) * 0.07); g.add(o);
+        const m = k % 2 ? old : bone;
+        add(o, S(0.33, 9, 6), m, 0, 0.12, -0.02).scale.set(1, 0.95, 1.05); add(o, B(0.36, 0.2, 0.3), m, 0, -0.16, 0.1);
+        for (const s of [-1, 1]) add(o, S(0.095, 6, 4), ink, s * 0.13, 0.08, 0.27);
+        add(o, C(0.05, 0.11, 3), ink, 0, -0.03, 0.31); for (const s of [-1, 0, 1]) add(o, B(0.025, 0.12, 0.03), ink, s * 0.09, -0.2, 0.25);
+      }
+      for (const s of [-1, 1]) { add(g, Cy(0.13, 0.17, 1.3, 6), old, s * 1.5, 0.65, 0); add(g, C(0.15, 0.45, 6), bone, s * 1.5, 1.5, 0); }
       break;
     }
     case 'bomba': {                                    // bomba con mecha (radio 0.45)
-      add(g, S(0.45, 7, 5), M({ color: '#2a2433' }), 0, 0.45, 0);
-      add(g, Cy(0.12, 0.12, 0.16, 6), M({ color: '#5a5464' }), 0, 0.92, 0);
-      add(g, B(0.05, 0.25, 0.05), M({ color: '#c8a050' }), 0.05, 1.1, 0, 0, 0, -0.4);
-      g.userData.spark = add(g, S(0.09, 4, 3), M({ color: '#ffd040', emissive: '#ff8a20', emissiveIntensity: 1 }), 0.12, 1.24, 0);
-      add(g, B(0.12, 0.12, 0.05), M({ color: '#ffffff', emissive: '#808080' }), -0.18, 0.6, 0.38);
+      const iron = M({ map: noise('#34304a', '#262238', '#4a4664') }), brass = M({ map: noise('#c89030', '#986818', '#f0c868', 8) });
+      add(g, S(0.48, 10, 7), iron, 0, 0.47, 0); add(g, Tor(0.48, 0.05, 4, 12), brass, 0, 0.47, 0, Math.PI / 2);
+      for (let k = 0; k < 6; k++) add(g, S(0.065, 5, 4), brass, Math.cos(k * 1.047) * 0.5, 0.47, Math.sin(k * 1.047) * 0.5);
+      add(g, Cy(0.15, 0.19, 0.17, 8), brass, 0, 0.95, 0);
+      for (const [x, y, a] of [[0.02, 1.08, -0.15], [0.07, 1.19, -0.6], [0.16, 1.26, -1.1]]) add(g, Cy(0.035, 0.035, 0.15, 5), M({ color: '#d8b060' }), x, y, 0, 0, 0, a);
+      g.userData.spark = add(g, facet(new THREE.OctahedronGeometry(0.13)), M({ color: '#ffd040', emissive: '#ff8a20', emissiveIntensity: 1 }), 0.25, 1.3, 0);
+      const o = new THREE.Group(); o.position.set(0, 0.62, 0.4); o.rotation.x = -0.35; g.add(o);          // calavera grabada
+      const w = M({ color: '#f0e8d4', emissive: '#383028' }), ink = M({ color: '#160e1e' });
+      add(o, S(0.16, 7, 5), w, 0, 0.02, 0).scale.z = 0.55; add(o, B(0.16, 0.09, 0.09), w, 0, -0.13, 0.03); for (const s of [-1, 1]) add(o, B(0.06, 0.07, 0.04), ink, s * 0.065, 0.02, 0.085);
       break;
     }
     case 'pendulo': {                                  // hacha colgando de una cadena (filo abajo, ~2.6 ancho)
@@ -1206,7 +1222,9 @@ export function buildHazard(type) {
     case 'tentaculo': {                                // tentáculo que sale de un hoyo
       const skin = M({ map: noise('#2a7a7a', '#1a5a5a', '#3a9a90', 8) });
       const suck = M({ color: '#e0a0b0' });
-      add(g, Cy(0.95, 0.95, 0.05, 10), M({ color: '#0a1414' }), 0, 0.03, 0);
+      const plank = M({ map: noise('#3a5a5a', '#264444', '#5a7c78') });
+      add(g, Cy(0.72, 0.72, 0.05, 10), M({ color: '#040a0c' }), 0, 0.03, 0);
+      for (let k = 0; k < 11; k++) { const a = k * 0.571, s = 0.2 + (k * 5 % 4) * 0.04; add(g, facet(new THREE.DodecahedronGeometry(s, 0)), plank, Math.cos(a) * 0.82, 0.06, Math.sin(a) * 0.82, k, k * 2, 0); }   // tapete roto
       const segs = [];
       let parent = g;
       for (let k = 0; k < 6; k++) {
@@ -1214,18 +1232,21 @@ export function buildHazard(type) {
         s.position.y = k ? 0.55 : 0.1;
         parent.add(s);
         add(s, Cy(0.42 - k * 0.06, 0.48 - k * 0.06, 0.6, 6), skin, 0, 0.3, 0);
-        add(s, S(0.08, 4, 3), suck, 0, 0.3, 0.42 - k * 0.06);
+        for (const v of [0.16, 0.42]) for (const h of [-0.13, 0.13]) add(s, Tor(0.075, 0.035, 4, 6), suck, h * (1 - k * 0.12), v, 0.44 - k * 0.058);
         segs.push(s); parent = s;
       }
       add(parent, C(0.12, 0.5, 5), skin, 0, 0.85, 0);
       g.userData.segs = segs;
       break;
     }
-    case 'iman': {                                     // imán gigante en la esquina
-      const red = M({ color: '#c0302a' });
-      add(g, facet(new THREE.TorusGeometry(0.8, 0.32, 4, 10, Math.PI)), red, 0, 1.2, 0, 0, 0, Math.PI);
-      for (const sx of [-1, 1]) add(g, B(0.64, 0.5, 0.64), M({ color: '#d8d8e8' }), sx * 0.8, 1.15, 0);
-      add(g, B(2.3, 0.3, 0.9), M({ color: '#3a3446' }), 0, 0.15, 0);
+    case 'iman': {                                     // imán gigante en la esquina, sobre su base de hierro
+      const red = M({ map: noise('#d03428', '#a82018', '#f05a48') }), tip = M({ map: noise('#d8d8e8', '#b0b0c4', '#ffffff', 8) }), iron = M({ map: noise('#4a4458', '#363044', '#625c72') });
+      add(g, facet(new THREE.TorusGeometry(0.8, 0.32, 6, 12, Math.PI)), red, 0, 1.15, 0, 0, 0, Math.PI);
+      for (const sx of [-1, 1]) { add(g, Cy(0.32, 0.32, 0.4, 8), red, sx * 0.8, 1.33, 0); add(g, Cy(0.35, 0.35, 0.42, 8), tip, sx * 0.8, 1.72, 0); }
+      add(g, Cy(1.05, 1.2, 0.24, 8), iron, 0, 0.12, 0); add(g, Cy(0.62, 0.8, 0.2, 8), iron, 0, 0.32, 0);
+      for (let k = 0; k < 8; k++) add(g, S(0.08, 5, 4), tip, Math.cos(k * 0.785 + 0.39) * 0.98, 0.26, Math.sin(k * 0.785 + 0.39) * 0.98);
+      const arc = M({ color: '#a8f4ff', emissive: '#40c8ff' });                                             // chispa entre los polos
+      [[-0.5, 1.95, 0.5], [-0.18, 1.88, -0.6], [0.14, 1.96, 0.55], [0.46, 1.88, -0.45]].forEach(([x, y, a]) => add(g, B(0.38, 0.06, 0.06), arc, x, y, 0, 0, 0, a));
       break;
     }
   }
