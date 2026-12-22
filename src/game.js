@@ -120,12 +120,21 @@ function mergeProf(a, b) {
   o.t = Math.max(a.t || 0, b.t || 0);
   return o;
 }
+// en la versión web los guardados van firmados: si alguien los edita a mano, se ignoran
+const firma = t => { let h = 2166136261; for (const c of 'nat1' + t + 'd20') h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); };
+const guardar = (k, o) => { const t = JSON.stringify(o); localStorage.setItem(k, __PROD__ ? firma(t) + '.' + t : t); };
+const leer = k => {
+  const v = localStorage.getItem(k);
+  if (!__PROD__ || !v) return JSON.parse(v);
+  const i = v.indexOf('.'), t = v.slice(i + 1);
+  return firma(t) === v.slice(0, i) ? JSON.parse(t) : null;
+};
 let prof = PROFILE0();
-try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j && j.v === 1) prof = mergeProf(prof, j); } catch { /* sin almacenamiento */ }
+try { const j = leer(SAVE_KEY); if (j && j.v === 1) prof = mergeProf(prof, j); } catch { /* sin almacenamiento */ }
 let dbDoc = null, dbTimer = 0;
 function saveProf() {
   prof.t = Date.now();
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(prof)); } catch { /* sin almacenamiento */ }
+  try { guardar(SAVE_KEY, prof); } catch { /* sin almacenamiento */ }
   if (dbDoc) { clearTimeout(dbTimer); dbTimer = setTimeout(() => dbDoc.set({ p: JSON.stringify(prof) }).catch(() => {}), 2500); }
 }
 (async () => {                                    // sincroniza con tu cuenta (si el artefacto lo permite)
@@ -1587,12 +1596,12 @@ function saveRun() {
   let s = null;
   if (state === 'play' && fight && live().every(d => d.state === 'idle')) s = { kind: 'fight', fight: { ...fight, B: fight.B.id } };
   else if (inShop()) s = { kind: state, shop: { ids: shopSlots.map(o => o.id), sold: shopSlots.map(o => o.sold), rerollCost, boxUsed, freeBoxDone, info: shopInfo } };
-  if (s) try { localStorage.setItem(RUN_KEY, JSON.stringify({ v: 1, seq: fightSeq, run, ...s })); } catch { /* sin almacenamiento */ }
+  if (s) try { guardar(RUN_KEY, { v: 1, seq: fightSeq, run, ...s }); } catch { /* sin almacenamiento */ }
 }
 function clearSave() { try { localStorage.removeItem(RUN_KEY); } catch { /* sin almacenamiento */ } }
 function loadRun() {
   try {
-    const s = JSON.parse(localStorage.getItem(RUN_KEY));
+    const s = leer(RUN_KEY);
     const boss = id => BOSSES.some(b => b.id === id);
     if (s && s.v === 1 && s.run.fams.every(id => ITEM[id]) && s.run.order.every(boss) && (s.kind !== 'fight' || boss(s.fight.B))) return s;
   } catch { /* guardado dañado: se ignora */ }
@@ -3463,7 +3472,7 @@ document.querySelector('link[rel=icon]').href = dieIcon();
 }
 
 // acceso para pruebas
-window.__game = {
+if (!__PROD__) window.__game = {   // panel de pruebas: no existe en la versión web
   get state() { return state; }, get run() { return run; }, get fight() { return fight; }, dice, zones: () => zones,
   slotScreen: i => screenOf(dice[i].mesh.position), shelf: () => shelfBox, shopSlots, shopTap, itemScreen: k => camOf(itemPos(shopSlots[k]), shopCam), potionScreen: () => camOf(itemPos(potionSlot), shopCam), startFight, openShop, rebuildFams, setHp: v => { fight.hp = v; updateHud(); },
   fightBoss: (id, f) => { run.floor = f; run.order[f - 1] = id; run.nextTraps = null; leaveShop(); hideOverlay(); startFight(); },

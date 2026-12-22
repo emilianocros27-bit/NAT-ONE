@@ -34,3 +34,6 @@ npm test          # 24 jefes, guardado, reto del día, finales, 6 tamaños de pa
 ## Créditos
 
 Tipografía [m6x11plus](https://managore.itch.io/m6x11), de Daniel Linssen. Motor: [three.js](https://threejs.org) y [cannon-es](https://github.com/pmndrs/cannon-es).
+
+## Versión web
+`npm run build` genera `web/index.html` (sin panel de pruebas y con guardados firmados). Se sirve desde un Worker de Cloudflare (`nat-one`), que lo guarda en KV.
