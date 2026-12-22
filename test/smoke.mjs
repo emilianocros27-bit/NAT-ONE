@@ -16,7 +16,7 @@ const errs = [], ok = (c, m) => { if (!c) errs.push(m); };
 const open = async (w = 390, h = 844, ctx) => {
   ctx ||= await b.newContext({ viewport: { width: w, height: h }, hasTouch: true });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
-  await p.goto('file://' + join(root, 'index.html')); await p.click('#splash'); await p.waitForSelector('#splash', { state: 'detached' });
+  await p.goto('file://' + join(root, 'index.html')); await p.click('#splash', { position: { x: 40, y: 300 } }); await p.waitForSelector('#splash', { state: 'detached' });
   return p;
 };
 const act = (p, a) => p.evaluate(a => { const e = document.querySelector(`button[data-act="${a}"]`); if (!e) throw Error('falta el botón ' + a); e.click(); }, a);

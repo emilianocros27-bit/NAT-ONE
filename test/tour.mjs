@@ -9,7 +9,7 @@ const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m
 const S = n => p.screenshot({ path: `test/shots/${dev}-${n}.png` });
 const W = ms => p.waitForTimeout(ms);
 const act = a => p.evaluate(a => document.querySelector(`button[data-act="${a}"]`)?.click(), a);
-await p.goto(`file://${process.cwd()}/index.html`); await W(1500); if (group === 'menu') await S('splash'); await p.click('#splash'); await W(1500);
+await p.goto(`file://${process.cwd()}/index.html`); await W(1500); if (group === 'menu') await S('splash'); await p.click('#splash', { position: { x: 40, y: 300 } }); await W(1500);
 const start = async () => { await act('m-play'); await W(200); await act('m-start'); await W(900); };
 if (group === 'menu') {
   await S('title'); await act('m-play'); await W(300); await S('new'); await act('m-back');

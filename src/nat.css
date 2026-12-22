@@ -185,7 +185,7 @@ button:focus-visible{outline:none!important;box-shadow:inset 0 0 0 3px #fff6dc!i
 @media(orientation:portrait){#ov .main h1.logo{top:max(5.5vh,48px)!important;width:min(84vw,46vh - 94px)!important}}
 @media(orientation:landscape){#ov .main h1.logo{top:2.5vh!important;width:min(42vh,50vw)!important}#ov .main h1.logo .spin{width:72%;margin:-6% 0 -8%}}
 @media(orientation:landscape) and (max-height:550px){#ov .main h1.logo{width:37vh!important}}
-canvas.spin{position:relative!important;inset:auto!important;display:block;touch-action:auto;pointer-events:none}
+canvas.spin{position:relative!important;inset:auto!important;display:block;touch-action:none;cursor:grab;pointer-events:auto!important}
 #ov .main h1.logo .word{position:relative;z-index:1}
 
 /* el logo es uno solo: en la portada está cerca y al tocar retrocede a su lugar */

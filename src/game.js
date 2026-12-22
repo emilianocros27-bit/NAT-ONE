@@ -5,7 +5,7 @@ import { ITEMS, ITEM } from './items.js';
 import { buildBoss, buildRelic, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
 import { startAudio, setVolumes, playTheme, setIntensity, setHeart, muffle, roar, sfx as playSfx, audioInfo } from './audio.js';
 import { PALETTES, landmark } from './caves.js';
-import { dieIcon, drawSpin, spinTag, wordmark } from './logo.js';
+import { dieIcon, drawSpin, spinHand, spinTag, wordmark } from './logo.js';
 import { LORE, FEATS, COACH } from './lore.js';
 
 /* ---------- constantes ---------- */
@@ -3048,7 +3048,7 @@ function frame(now) {
     return;
   }
   let dt = Math.min(0.05, (now - last) / 1000);
-  if (state === 'title' && now - spunAt > 38) { spunAt = now; document.querySelectorAll('canvas.spin').forEach(c => drawSpin(c, now)); }
+  if (state === 'title' && now - spunAt > 14) { spunAt = now; document.querySelectorAll('canvas.spin').forEach(c => drawSpin(c, now)); }
   if (hitStop > 0) { hitStop -= dt; dt *= 0.06; }              // el golpe congela la imagen un instante
   painFx = Math.max(0, painFx - dt * 2.6);
   postMat.uniforms.pain.value = opt().shake ? painFx * painFx : 0;
@@ -3401,6 +3401,30 @@ titleScreen();
 
 /* ---------- portada: es el mismo logo del menú, más cerca; al tocar se hace para atrás y se acomoda ---------- */
 document.querySelector('link[rel=icon]').href = dieIcon();
+// el dado del logo se rueda con el dedo; al soltarlo sigue con inercia y vuelve a su giro
+{
+  let on = null;
+  document.addEventListener('pointerdown', e => {
+    const c = document.querySelector('canvas.spin');
+    if (on || e.target !== c) return;
+    e.stopPropagation(); e.preventDefault();
+    on = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, far: 0 };
+    spinHand.grab(); sfx('grab'); buzz(8);
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!on || e.pointerId !== on.id) return;
+    const c = document.querySelector('canvas.spin'), dx = e.clientX - on.x, dy = e.clientY - on.y, dt = Math.max(0.004, (e.timeStamp - on.t) / 1000);
+    on.far += Math.hypot(dx, dy); on.x = e.clientX; on.y = e.clientY; on.t = e.timeStamp;
+    if (c) spinHand.move(c, dx, dy, dt);
+  }, true);
+  const end = e => {
+    if (!on || e.pointerId !== on.id) return;
+    const speed = spinHand.release(e.timeStamp - on.t > 90), tap = on.far < 8; on = null;
+    if (speed > 5) { sfx('whoosh'); buzz(10); }
+    if (tap && e.type === 'pointerup' && document.body.classList.contains('intro')) $('splash').click();       // un toque simple también abre
+  };
+  document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+}
 {
   const sp = $('splash'), cls = document.body.classList;
   const go = e => {
@@ -3419,5 +3443,5 @@ window.__game = {
   slotScreen: i => screenOf(dice[i].mesh.position), shelf: () => shelfBox, shopSlots, shopTap, itemScreen: k => camOf(itemPos(shopSlots[k]), shopCam), potionScreen: () => camOf(itemPos(potionSlot), shopCam), startFight, openShop, rebuildFams, setHp: v => { fight.hp = v; updateHud(); },
   fightBoss: (id, f) => { run.floor = f; run.order[f - 1] = id; run.nextTraps = null; leaveShop(); hideOverlay(); startFight(); },
   give: id => { run.fams.push(id); afterFams(); }, get prof() { return prof; }, chestScreen: () => camOf(itemPos(chestSlot), shopCam),
-  boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
+  hand: spinHand, boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
 };

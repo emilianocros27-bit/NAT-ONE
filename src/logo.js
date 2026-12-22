@@ -1,4 +1,4 @@
-// Logo de NAT ONE: un d20 en pixeles que gira en 3D dentro de su aura, y el nombre en bloques.
+// Logo de NAT ONE: un d20 en pixeles que gira en 3D entre esporas y se puede rodar con el dedo, y el nombre en bloques.
 
 /* ---------- el dado: icosaedro dibujado a mano sobre una cuadrícula chica ---------- */
 const G = (1 + Math.sqrt(5)) / 2, norm = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
@@ -47,43 +47,60 @@ function paintDie(put, cx, cy, R, spin) {
   for (const [a, b] of lines) { const n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1)); for (let i = 0; i <= n; i++) put(Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n), INK); }
 }
 
-/* ---------- el aura: brazos que giran y brasas que se escapan con ellos ---------- */
-const N = 144, HALF = N / 2, R = 37, TURN = 1.15;                                           // radianes por segundo
-const RAMP = ['#24184f', '#43299a', '#6d47d6', '#3fb9b4', '#9af0dc'].map(hex);
-// se apaga hacia abajo para no pelear con el nombre
-const calm = y => Math.max(0, Math.min(1, (HALF + R + 21 - y) / 20));
-let img = null, polar = null;
+/* ---------- el dado del logo: gira solo, y con el dedo lo ruedas tú ---------- */
+const N = 144, HALF = N / 2, R = 42;
+const qmul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2], a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+const qnorm = q => { const l = Math.hypot(...q); return q.map(c => c / l); };
+const qrot = ([w, x, y, z], v) => { const u = [x, y, z], t = cross(u, v).map(c => 2 * c), s = cross(u, t); return [0, 1, 2].map(i => v[i] + w * t[i] + s[i]); };
+// `turn` es lo que el dedo le sumó al giro propio; `vx, vy` la inercia al soltarlo
+const hand = { held: false, turn: [1, 0, 0, 0], vx: 0, vy: 0, auto: 1, clock: 0 };
+const roll = (dx, dy) => { const a = Math.hypot(dx, dy); if (a > 1e-5) { const s = Math.sin(a / 2) / a; hand.turn = qnorm(qmul([Math.cos(a / 2), dy * s, dx * s, 0], hand.turn)); } };
+export const spinHand = {
+  grab() { hand.held = true; hand.vx = hand.vy = 0; },
+  // en radianes: el punto que tocas se queda bajo el dedo
+  move(c, dx, dy, dt) { const k = N / R / c.getBoundingClientRect().width; dx *= k; dy *= k; roll(dx, dy); const m = Math.min(1, dt * 18); hand.vx += (dx / dt - hand.vx) * m; hand.vy += (dy / dt - hand.vy) * m; },
+  release(still) { hand.held = false; if (still) hand.vx = hand.vy = 0; const s = Math.hypot(hand.vx, hand.vy), m = s > 26 ? 26 / s : 1; hand.vx *= m; hand.vy *= m; return s; },
+  get angle() { return 2 * Math.acos(Math.min(1, Math.abs(hand.turn[0]))); }
+};
+function stepHand(dt) {
+  hand.auto += ((hand.held ? 0 : 1) - hand.auto) * Math.min(1, dt * (hand.held ? 14 : 1.6));
+  hand.clock += dt * hand.auto;
+  if (hand.held) { if (dt) { hand.vx *= Math.exp(-dt * 6); hand.vy *= Math.exp(-dt * 6); } return; }
+  roll(hand.vx * dt, hand.vy * dt);
+  hand.vx *= Math.exp(-dt * 1.5); hand.vy *= Math.exp(-dt * 1.5);
+  // ya que casi se detuvo, regresa suave a su rotación de siempre
+  const calmness = Math.max(0, 1 - Math.hypot(hand.vx, hand.vy) / 2.2), k = 1 - Math.exp(-dt * 1.7 * calmness), s = hand.turn[0] < 0 ? -1 : 1;
+  hand.turn = qnorm(hand.turn.map((c, i) => c + ((i ? 0 : s) - c) * k));
+}
+
+/* ---------- esporas: cada una con su rumbo, su vida y su tamaño ---------- */
+const SPORE = ['#9af0dc', '#9af0dc', '#fff3d6', '#b39aef', '#7a5ad8', '#ffd389'].map(hex), rnd = (a, b) => a + Math.random() * (b - a);
+const birth = (s = {}, old) => { const a = rnd(0, 6.283), r = rnd(R * 0.8, HALF - 6); return Object.assign(s, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.95, vx: rnd(-5, 5), vy: rnd(-8, 2), way: rnd(0, 6.283), drift: rnd(0.6, 2.6), force: rnd(6, 22), age: old ? rnd(0, 4) : 0, life: rnd(2.2, 7), size: Math.random() < 0.3 ? 3 : Math.random() < 0.6 ? 2 : 1, front: Math.random() < 0.4, blink: rnd(1.5, 6), c: SPORE[(Math.random() * SPORE.length) | 0] }); };
+let spores = null, img = null, before = 0;
 export function drawSpin(canvas, time) {
-  const t = time / 1000, g = canvas.getContext('2d');
-  if (!img) {
-    img = g.createImageData(N, N); polar = [];
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = x - HALF, dy = y - HALF, r = Math.hypot(dx, dy); if (r > R - 9 && r < HALF - 1) polar.push([x, y, r, Math.atan2(dy, dx) - r * 0.045, calm(y)]); }
-  }
+  const g = canvas.getContext('2d'), dt = Math.max(0, Math.min(0.05, (time - before) / 1000)); before = time;
+  if (!img) { img = g.createImageData(N, N); spores = Array.from({ length: 46 }, () => birth({}, true)); }
+  stepHand(dt);
   const px = img.data; px.fill(0);
-  const put = (x, y, c, a = 255) => { if (x < 0 || y < 0 || x >= N || y >= N) return; const i = (y * N + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = a; };
-  const spun = t * TURN;
-  for (const [x, y, r, a, k] of polar) {
-    if (!k) continue;
-    const w = a + spun, arm = 0.5 + 0.34 * Math.sin(w * 5) + 0.16 * Math.sin(w * 11 + 1.3 + Math.sin(t) * 0.5);
-    const v = (1 - (r - R + 4) / (7 + arm * 27)) * k + ((x + y) % 2 ? 0.04 : -0.04);
-    if (v > 0.08) put(x, y, RAMP[Math.min(4, Math.floor(v * 4.6))], v < 0.22 ? 110 : v < 0.42 ? 175 : 230);
+  const put = (x, y, c, a = 255) => { if (x < 0 || y < 0 || x >= N || y >= N) return; const i = (y * N + x) * 4; if (a < 255 && px[i + 3] === 255) { const k = a / 255; for (let j = 0; j < 3; j++) px[i + j] += (c[j] - px[i + j]) * k; return; } px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = a; };
+  const push = Math.min(1, Math.hypot(hand.vx, hand.vy) / 14);
+  for (const s of spores) {
+    s.age += dt; s.way += rnd(-1, 1) * s.drift * dt * 7;                                    // cambian de rumbo cuando quieren
+    s.vx += (Math.cos(s.way) * s.force - s.vx * 1.1) * dt; s.vy += (Math.sin(s.way) * s.force - 4 - s.vy * 1.1) * dt;
+    if (push > 0.05) { const near = Math.max(0, 1 - Math.hypot(s.x, s.y) / HALF); s.vx += hand.vx * near * 14 * dt * push; s.vy += hand.vy * near * 14 * dt * push; }     // el dado las avienta al rodar
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (s.age > s.life || Math.hypot(s.x, s.y) > HALF - 2) birth(s);
   }
-  // brasas: nacen junto al dado y salen en espiral con los brazos
-  for (let j = 0; j < 30; j++) {
-    const seed = (j * 0.618034) % 1, life = (t * (0.2 + seed * 0.16) + j * 0.37) % 1, r = R - 2 + life * 34, a = j * 2.39996 - spun * 1.25 + life * 0.9;
-    const x = Math.round(HALF + Math.cos(a) * r), y = Math.round(HALF + Math.sin(a) * r), k = calm(y) * Math.min(1, (1 - life) * 2.5); if (k < 0.12) continue;
-    const c = life < 0.4 ? CREAM : life < 0.72 ? RAMP[4] : RAMP[2], s = life < 0.55 ? 2 : 1;
-    for (let q = 0; q < s; q++) for (let p = 0; p < s; p++) put(x + p, y + q, c, 255 * k);
-  }
-  // dos luces en órbita: pasan por detrás y por delante, y marcan la profundidad
-  const orbit = front => { for (let k = 0; k < 2; k++) for (let j = 11; j >= 0; j--) {
-    const a = t * 1.9 + k * Math.PI - j * 0.07, z = Math.sin(a); if (z > 0 !== front) continue;
-    const ox = Math.cos(a) * 53, oy = z * 12, x = Math.round(HALF + ox * 0.94 + oy * 0.34), y = Math.round(HALF - ox * 0.34 + oy * 0.94), c = j < 2 ? CREAM : j < 6 ? RAMP[4] : RAMP[3];
-    put(x, y, c); if (j < 4) { put(x + 1, y, c); put(x, y + 1, c); put(x + 1, y + 1, c); }
+  const float = front => { for (const s of spores) if (s.front === front) {
+    const x = Math.round(HALF + s.x), y = Math.round(HALF + s.y), edge = Math.min(1, (HALF - Math.hypot(s.x, s.y)) / 14), low = Math.max(0, Math.min(1, (HALF + R + 22 - y) / 14));
+    const a = Math.round(Math.min(1, s.age * 1.6, (s.life - s.age) * 1.2) * edge * low * (0.72 + 0.28 * Math.sin(s.age * s.blink)) * 5) / 5 * 255; if (a < 20) continue;
+    if (s.size === 3) { for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) put(x + i, y + j, s.c, a); for (const [i, j] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) put(x + i, y + j, s.c, a * 0.3); }
+    else for (let i = 0; i < s.size; i++) for (let j = 0; j < s.size; j++) put(x + i, y + j, s.c, a);
   } };
-  orbit(false);
-  paintDie((x, y, c) => put(x, y, c), HALF, HALF + Math.round(Math.sin(t * 1.5) * 1.4), R, turner(-t * 1.5, t * 0.62, Math.sin(t * 0.7) * 0.25));
-  orbit(true);
+  float(false);
+  const t = hand.clock, own = turner(-t * 1.5, t * 0.62, Math.sin(t * 0.7) * 0.25);
+  paintDie((x, y, c) => put(x, y, c), HALF, HALF + Math.round(Math.sin(time / 660) * 1.4), R, v => qrot(hand.turn, own(v)));
+  float(true);
   g.putImageData(img, 0, 0);
 }
 export const spinTag = '<canvas class="spin" width="144" height="144" aria-hidden="true"></canvas>';
