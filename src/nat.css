@@ -184,14 +184,14 @@ button:focus-visible{outline:none!important;box-shadow:inset 0 0 0 3px #fff6dc!i
 @media(prefers-reduced-motion:reduce){#ov .main .mbtns button{animation:none!important}}
 @media(orientation:portrait){#hud:not(.shop) #lifebox,#hud:not(.shop) #goldbox{height:40px}#hud:not(.shop) #bar #bossbox{padding:9px 12px}#hud #bar .calculation{padding:7px 20px}#panel{padding:9px 18px}#hud:not(.idle,.shop) .rail-readout{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 68px)}}
 
-/* logo: el d20 clásico y el nombre */
-.seal,.logo img,#splash .word{image-rendering:pixelated}
+/* logo: el d20 girando en su aura y el nombre */
+.seal,.logo img,.spin,#splash .word{image-rendering:pixelated}
 .seal{height:auto}#news .seal{height:auto!important}
-#ov .main h1.logo .die{width:58%;height:auto;animation:bob 3.6s steps(12) infinite}
+#ov .main h1.logo .spin{width:88%;height:auto;margin:-9% 0 -11%}
 #ov .main h1.logo .word{width:100%;height:auto;margin-top:-1%}
-#splash .seal{width:min(52vw,34vh)}#splash .word{width:min(80vw,58vh);height:auto}
-@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-3%) rotate(3deg)}}
-@media(orientation:portrait){#ov .main h1.logo{top:max(5.5vh,48px)!important;width:min(84vw,46vh - 62px)!important}}
-@media(orientation:landscape){#ov .main h1.logo{top:2.5vh!important;width:min(50vh,50vw)!important}#ov .main h1.logo .die{width:46%}}
-@media(orientation:landscape) and (max-height:550px){#ov .main h1.logo{width:43vh!important}}
-@media(prefers-reduced-motion:reduce){#ov .main h1.logo .die{animation:none}}
+#splash .spin{width:min(86vw,50vh);height:auto;margin-bottom:-7vh}#splash.open .spin{animation:sealhit .5s steps(6)}#splash .word{width:min(80vw,58vh);height:auto}
+@media(orientation:portrait){#ov .main h1.logo{top:max(5.5vh,48px)!important;width:min(84vw,46vh - 94px)!important}}
+@media(orientation:landscape){#ov .main h1.logo{top:2.5vh!important;width:min(42vh,50vw)!important}#ov .main h1.logo .spin{width:72%;margin:-6% 0 -8%}}
+@media(orientation:landscape) and (max-height:550px){#ov .main h1.logo{width:37vh!important}}
+canvas.spin{position:relative!important;inset:auto!important;display:block;touch-action:auto;pointer-events:none}
+#ov .main h1.logo .word{position:relative;z-index:1}#splash .word{position:relative;z-index:1}

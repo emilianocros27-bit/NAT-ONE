@@ -5,7 +5,7 @@ import { ITEMS, ITEM } from './items.js';
 import { buildBoss, buildRelic, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
 import { startAudio, setVolumes, playTheme, setIntensity, setHeart, muffle, roar, sfx as playSfx, audioInfo } from './audio.js';
 import { PALETTES, landmark } from './caves.js';
-import { dieLogo, wordmark } from './logo.js';
+import { dieIcon, drawSpin, spinTag, wordmark } from './logo.js';
 import { LORE, FEATS, COACH } from './lore.js';
 
 /* ---------- constantes ---------- */
@@ -802,6 +802,7 @@ function impact(contact, body, v) {
   if (v > 14) emit(p.x, p.y + 0.2, p.z, { n: 24, speed: 11, life: 0.35, size: 3, grav: 0, drag: 5, pal: PAL.shadow, upBias: 0.08 });
 }
 // 1 y 20 naturales: los dos sellos de la casa
+let spunAt = 0;
 let hitStop = 0, momentT = 0;
 function moment(v) {
   if (v !== 1 && v !== 20) { sfx('settle', { n: v }); return; }
@@ -2719,7 +2720,7 @@ function progress() {
   return { pct: Math.floor(100 * got / all), parts };
 }
 // sello de NAT ONE en chico
-const D20SVG = `<img class="seal" src="${dieLogo(28)}" alt="">`;
+const D20SVG = `<img class="seal" src="${dieIcon()}" alt="">`;
 const lockIco = '<i class="lk"></i>';
 const dieChip = (s, sel) => `<button class="skin ${sel ? 'on' : ''} ${skinOpen(s) ? '' : 'locked'}" data-act="skin" data-id="${s.id}" style="--bg:${s.bg};--fg:${s.fg}">
   <span class="hex">${skinOpen(s) ? '20' : '?'}</span><small>${s.name}</small></button>`;
@@ -2741,7 +2742,7 @@ function refreshMenu() {
   let P = progress(),
     html;
   const saved = menuView === 'main' && loadRun(), day = today(), done = prof.daily[day];
-  if (menuView === 'main') html = `<div class="menu main"><h1 class="logo" aria-label="NAT ONE"><img class="die" src="${dieLogo()}" alt=""><img class="word" src="${wordmark()}" alt=""></h1>
+  if (menuView === 'main') html = `<div class="menu main"><h1 class="logo" aria-label="NAT ONE">${spinTag}<img class="word" src="${wordmark()}" alt=""></h1>
        <div class="mbtns">
        ${saved ? `<button data-act="m-resume" class="big blue">Continuar <small>${saved.kind === 'fight' ? `piso ${saved.run.floor} · ${BOSSES.find(b => b.id === saved.fight.B).name}` : saved.kind === 'pick' ? 'recién sentado' : `tienda del piso ${saved.run.floor}`}</small></button>` : ''}
        <button data-act="m-play" class="big ${saved ? 'alt' : 'blue'}">${saved ? 'Partida nueva' : 'Jugar'}</button>
@@ -3046,6 +3047,7 @@ function frame(now) {
     return;
   }
   let dt = Math.min(0.05, (now - last) / 1000);
+  if (state === 'title' && now - spunAt > 38) { spunAt = now; const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; document.querySelectorAll('canvas.spin').forEach(c => drawSpin(c, quiet ? 4600 : now)); }
   if (hitStop > 0) { hitStop -= dt; dt *= 0.06; }              // el golpe congela la imagen un instante
   painFx = Math.max(0, painFx - dt * 2.6);
   postMat.uniforms.pain.value = opt().shake ? painFx * painFx : 0;
@@ -3399,8 +3401,8 @@ titleScreen();
 /* ---------- portada de NAT ONE: un toque la abre y enciende el sonido ---------- */
 {
   const sp = $('splash');
-  sp.querySelector('.mark').insertAdjacentHTML('afterbegin', `<img class="seal" src="${dieLogo()}" alt=""><img class="word" src="${wordmark()}" alt="NAT ONE">`);
-  document.querySelector('link[rel=icon]').href = dieLogo(28);
+  sp.querySelector('.mark').insertAdjacentHTML('afterbegin', `${spinTag}<img class="word" src="${wordmark()}" alt="NAT ONE">`);
+  document.querySelector('link[rel=icon]').href = dieIcon();
   const go = e => {
     if (sp.classList.contains('open')) return;
     e?.preventDefault();
