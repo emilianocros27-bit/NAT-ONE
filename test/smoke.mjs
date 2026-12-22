@@ -54,7 +54,7 @@ if (part === 'guardado') {
 }
 if (part === 'reto') {
   const seen = [];
-  for (let k = 0; k < 2; k++) { const p = await open(); await act(p, 'm-daily'); await p.waitForFunction(() => __game.state === 'pick'); seen.push(await p.evaluate(() => JSON.stringify([__game.run.order, __game.shopSlots.map(s => s.id)]))); await p.close(); }
+  for (let k = 0; k < 2; k++) { const p = await open(); await act(p, 'm-daily'); const names = await p.evaluate(() => [...document.querySelectorAll('.foes span')].map(e => e.textContent).join()); await act(p, 'm-dstart'); await p.waitForFunction(() => __game.state === 'pick'); ok(names === await p.evaluate(() => __game.run.order.map(i => __game.BOSSES.find(b => b.id === i).name).join()), 'el reto anuncia otros jefes: ' + names); seen.push(await p.evaluate(() => JSON.stringify([__game.run.order, __game.shopSlots.map(s => s.id)]))); await p.close(); }
   ok(seen[0] === seen[1], 'el reto del día cambia entre jugadores: ' + seen.join(' / '));
 }
 if (part === 'finales') {
@@ -75,10 +75,17 @@ if (part === 'pantallas') for (const [w, h] of [[390, 844], [360, 640], [430, 93
 if (part === 'sonido') {
   const p = await open(); const out = {};
   for (const [n, fn] of [['title', () => {}], ['shop', () => { document.querySelector('[data-act=m-play]').click(); document.querySelector('[data-act=m-start]').click(); }], ['bosque', () => __game.fightBoss('goblin', 1)], ['bruma', () => __game.fightBoss('liche', 5)], ['final', () => __game.fightBoss('demonio', 8)]]) {
-    await p.evaluate(fn); await p.waitForTimeout(1800);
+    await p.evaluate(fn); await p.waitForTimeout(2600);
     out[n] = await p.evaluate(async () => { const a = __game.audio(); let pk = 0, sum = 0, c = 0; const buf = new Float32Array(2048); for (let t = 0; t < 45; t++) { a.meter.getFloatTimeDomainData(buf); for (const v of buf) { pk = Math.max(pk, Math.abs(v)); sum += v * v; c++; } await new Promise(r => setTimeout(r, 60)); } return { theme: a.theme, pico: +pk.toFixed(2), rms: +Math.sqrt(sum / c).toFixed(3) }; });
     ok(out[n].rms > 0.004, 'silencio en ' + n); ok(out[n].pico < 0.99, 'satura en ' + n);
   }
+  ok(out.shop.theme === 'shop', 'la tienda no cambia de tema'); ok(out.title.theme.startsWith('title'), 'el inicio no suena');
+  // la música reacciona a la vida solo contra jefes
+  const tn = h => p.evaluate(h => { __game.run.hearts = h; __game.tune(); return __game.audio().tension; }, h);
+  await p.evaluate(() => __game.fightBoss('goblin', 1)); ok(await tn(3) === 0, 'tensión con la vida llena'); ok(await tn(1) === 2, 'sin tensión con un corazón');
+  await p.waitForTimeout(3500); const v = await p.evaluate(() => { const a = __game.audio(); let k = 0; const b = new Float32Array(2048); a.meter.getFloatTimeDomainData(b); for (const x of b) k = Math.max(k, Math.abs(x)); return [k, a.pace]; });
+  ok(v[0] < 0.99 && v[1] > 1.02 && v[1] <= 1.1, 'tensión: ' + v);
+  const L = await p.evaluate(() => __game.audio().lens); for (const k in L) ok(L[k].join() === '64,16,16,16,16', 'compás mal contado en ' + k + ': ' + L[k]);
   console.log(JSON.stringify(out));
 }
 console.log(part, errs.length ? errs : 'bien'); await b.close(); process.exit(errs.length ? 1 : 0);

@@ -16,7 +16,9 @@ const cyl = (rt, rb, h, mat, x, y, z, rx, ry, rz, s = 8) => put(facet(new THREE.
 const cone = (r, h, mat, x, y, z, rx, ry, rz, s = 6) => put(facet(new THREE.ConeGeometry(r, h, s)), mat, x, y, z, rx, ry, rz);
 const hoop = (r, t, mat, x, y, z, rx, ry, rz, arc = PI * 2, s = 14) => put(facet(new THREE.TorusGeometry(r, t, 5, s, arc)), mat, x, y, z, rx, ry, rz);
 const octa = (r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = put(facet(new THREE.OctahedronGeometry(r)), mat, x, y, z); o.scale.set(sx, sy, sz); return o; };
-const turn = (pts, mat, x, y, z, s = 10) => put(facet(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), s)), mat, x, y, z);
+// el perfil se recorre de abajo a arriba para que las caras miren hacia afuera
+const area = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+const turn = (pts, mat, x, y, z, s = 10) => put(facet(new THREE.LatheGeometry((area(pts) < 0 ? pts.slice().reverse() : pts).map(p => new THREE.Vector2(...p)), s)), mat, x, y, z);
 const disc = (r, d, mat, x, y, z, s = 14) => cyl(r, r, d, mat, x, y, z, H, 0, 0, s);
 // placa recortada con canto biselado: pts = [x, y, x, y, …]
 const slab = (pts, d, mat, x, y, z, rx, ry, rz, bevel = 0.03) => {

@@ -535,7 +535,7 @@ button,button.blue,button.gold,button.red,button.green,button.purple,button:disa
   background:var(--face);box-shadow:0 5px 0 var(--lip),0 8px #0c161c8a,inset 0 2px #ffffff20;
   font-size:23px;text-shadow:0 3px #0003;transition:translate 85ms steps(3),filter 80ms;white-space:nowrap;
 }
-button.blue,#ov [data-act=m-start]{--face:var(--azure);--lip:#0066aa}
+button.blue,#ov :is([data-act=m-start],[data-act=m-dstart]){--face:var(--azure);--lip:#0066aa}
 button.red{--face:var(--red);--lip:#ad342c}
 button.gold{--face:var(--orange);--lip:#b36902}
 button.green{--face:var(--green);--lip:#226752}
@@ -572,7 +572,7 @@ button:after{content:"";position:absolute;pointer-events:none;border-radius:inhe
 #ov h3,#ov .menu h3{font-size:27px;color:white}
 #ov .menu .box{border-radius:10px;background:#28383e;margin:0;padding:12px 16px 15px;box-shadow:inset 0 4px #1f2e34}
 #ov .menu:not(.main)>.big{font-size:28px;width:100%;margin:0;height:50px;min-width:0}
-#ov .menu:not(.main)>.big[data-act=m-start]{height:62px;font-size:36px}
+#ov .menu:not(.main)>.big:is([data-act=m-start],[data-act=m-dstart]){height:62px;font-size:36px}
 .candles,.skins{gap:9px}.skin,.grid .cell{border:0;padding:0;--face:#42565d;--lip:#192a31}
 .skin{height:84px;gap:6px}.skin small{font-size:17px;color:#fff}.hex{font-size:20px}
 .skin.locked:not(.on){filter:none;--face:#304146;color:#9eb2b6}
@@ -800,7 +800,7 @@ button,button.blue,button.red,button.gold,button.green,button.purple,#ov .menu .
  border-radius:3px;background:linear-gradient(#ffffff09,transparent 66%,#0c08241f),var(--face);color:#f9eeff;
  box-shadow:inset 0 0 0 2px #8873a6,inset 0 4px #ffffff12,0 4px var(--lip),0 6px #100b20;
 }
-#ov .main .mbtns button[data-act=m-play].big,#ov [data-act=m-start],#all,#nextbtn,#sel .go,#interlude .primary{
+#ov .main .mbtns button[data-act=m-play].big,#ov :is([data-act=m-start],[data-act=m-dstart]),#all,#nextbtn,#sel .go,#interlude .primary{
  --face:#207771;--lip:#104448;color:#ebfff0;
  box-shadow:inset 0 0 0 2px #75ddbf,inset 0 5px #ffffff18,0 4px var(--lip),0 6px #100b20;
 }
@@ -917,7 +917,7 @@ body:not(.title) #tools{top:auto;bottom:max(20px,env(safe-area-inset-bottom))}
  #ov.menuov:has(.menu:not(.main)),#ov:not(.menuov){padding:max(12px,env(safe-area-inset-top)) 10px max(22px,env(safe-area-inset-bottom))}
  #ov .menu:not(.main){width:100%;max-width:550px}
  #ov .menu:not(.main)>.big{height:46px}
- #ov .menu:not(.main)>.big[data-act=m-start]{height:53px}
+ #ov .menu:not(.main)>.big:is([data-act=m-start],[data-act=m-dstart]){height:53px}
  #ov .menu .box{padding:9px 8px 14px}
  #ov .menu .box h3{font-size:24px;margin-bottom:8px!important}
  .tabs button,.seg button{min-height:42px}

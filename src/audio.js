@@ -3,7 +3,7 @@
 
 let ctx = null, master, musicBus, musicTone, sfxBus, wet, noiseBuf, pulse;
 let vol = { music: 0.6, sfx: 0.8 };
-const LAYERS = ['pad', 'bass', 'arp', 'lead', 'drums'];
+const LAYERS = ['pad', 'bass', 'arp', 'lead', 'drums', 'dark'];
 const layer = {};
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
 const now = () => ctx.currentTime;
@@ -54,7 +54,13 @@ export function setVolumes(music, sfx) {
   wet.gain.setTargetAtTime(0.32 * Math.max(music, sfx), now(), 0.05);
 }
 // en pausa la música se oye «detrás de una puerta»
-export function muffle(on) { if (ctx) musicTone.frequency.setTargetAtTime(on ? 420 : 9000, now(), 0.12); }
+export function muffle(on) { if (!ctx) return; musicTone.frequency.cancelScheduledValues(now()); musicTone.frequency.setTargetAtTime(on ? 420 : 9000, now(), 0.12); }
+// te quitaron un corazón: la música se hunde un momento y vuelve
+export function wound() {
+  if (!ctx) return;
+  const f = musicTone.frequency, t = now();
+  f.cancelScheduledValues(t); f.setTargetAtTime(260, t, 0.05); f.setTargetAtTime(9000, t + 1.1, 0.7);
+}
 export function duck(sec = 0.6, to = 0.25) {
   if (!ctx) return;
   const g = musicBus.gain, v = vol.music * 1.1, t = now();
@@ -70,6 +76,13 @@ const THEMES = {
   title: { bpm: 76, root: 50, scale: MIN, chords: [0, 5, 3, 4], arpWave: 'bell',
     arp: p('0 . . 2 . . 4 . 7 . 4 . 2 . . .'), bass: p('0 - - - - - - - . . . . 4 . . .'), drums: ['k.......h.......', '................'],
     lead: p('7 - - - 6 - 4 - - - . . 2 - 4 -  5 - - - 4 - 2 - - - . . . . . .  3 - - - 4 - 5 - - - 7 - 5 - 4 -  4 - - - - - - - . . . . . . . .') },
+  // variantes del inicio: misma cueva y misma tonalidad, otra melodía
+  title2: { bpm: 70, root: 50, scale: MIN, chords: [0, 3, 6, 4], arpWave: 'bell',
+    arp: p('0 . . . 4 . . 2 . . 7 . . . 4 .'), bass: p('0 - - - - - - - 4 - - - . . . .'), drums: ['k...............', '........h.......'],
+    lead: p('4 - - - - - 2 - 3 - - - 4 - - -  5 - - - 3 - - - 2 - - - . . . .  6 - - - 8 - 6 - 5 - - - 4 - - -  4 - - - 2 - - - . . . . . . . .') },
+  title3: { bpm: 80, root: 50, scale: DOR, chords: [0, 6, 5, 0], arpWave: 'pluck',
+    arp: p('0 . 4 . 7 . 4 . 2 . 4 . 9 . 7 .'), bass: p('0 - - - . . 4 - - - . . 0 - . .'), drums: ['k.......k.......', '....h.......h...'],
+    lead: p('. . 4 - 5 - 7 - - - - - 5 - 4 -  . . 3 - 5 - 6 - - - 4 - . . . .  . . 5 - 7 - 9 - - - 8 - 7 - 5 -  4 - - - 2 - 0 - - - - - . . . .') },
   shop: { bpm: 92, root: 53, scale: DOR, chords: [0, 3, 0, 4], arpWave: 'pluck',
     arp: p('. . 2 . . . 4 . . . 2 . . 4 . .'), bass: p('0 . . . 4 . . . 0 . . . 4 . 2 .'), drums: ['k...h...k...h.h.', '....s.......s...'],
     lead: p('4 . 5 4 . . 2 - . . 0 . 2 - - .  3 . 4 3 . . 1 - . . 3 . 5 - - .  7 . 6 5 . . 4 - . . 2 . 4 - - .  3 - 1 - 4 - - - . . . . . . . .') },
@@ -99,18 +112,30 @@ const MIX = [
   { pad: 0.7, bass: 0.9, arp: 0.7, lead: 0.75, drums: 0.75 },
   { pad: 0.8, bass: 1.0, arp: 0.9, lead: 1.0, drums: 1.0 }
 ];
-let theme = null, pending = null, step = 0, nextT = 0, level = 1, heart = false, bars = 0;
+let theme = null, pending = null, step = 0, nextT = 0, level = 1, tension = 0, pace = 1, bars = 0;
+const TITLES = ['title', 'title2', 'title3'];
+let titleN = -1;
+const isTitle = id => TITLES.includes(id);
+function nextTitle() {                                    // cada visita, y cada tres vueltas, toca otra variante
+  if (titleN < 0) { try { titleN = +localStorage.getItem('natTitle') || 0; } catch { titleN = 0; } }
+  titleN = (titleN + 1) % TITLES.length;
+  try { localStorage.setItem('natTitle', titleN); } catch { /* sin memoria */ }
+  return TITLES[titleN];
+}
 export function playTheme(id, lvl = 1) {
   setIntensity(lvl);
-  if ((pending || theme) === id) return;
-  pending = id;
+  const cur = pending || theme;
+  if (cur === id || id === 'title' && isTitle(cur)) return;
+  pending = id === 'title' ? nextTitle() : id;
 }
 export function setIntensity(l) {
   level = Math.max(0, Math.min(3, l));
   if (ctx) mix(0.6);
 }
-export const setHeart = on => { heart = on; };           // latido cuando te queda un corazón
-const mix = k => { for (const n of LAYERS) layer[n].gain.setTargetAtTime(theme ? MIX[level][n] : 0, now(), k); };
+// 0 entero, 1 herido, 2 último corazón. Solo la usan los jefes: inicio y tienda siempre van en 0
+export function setTension(n) { if (n === tension) return; tension = n; if (ctx) mix(1.2); }
+const PACE = [1, 1.04, 1.1], DARK = [0, 0.7, 1];
+const mix = k => { for (const n of LAYERS) layer[n].gain.setTargetAtTime(!theme ? 0 : n === 'dark' ? DARK[tension] : MIX[level][n] * (tension === 2 && n === 'lead' ? 0.55 : 1), now(), k); };
 
 const degree = (T, d) => T.root + 12 * Math.floor(d / 7) + T.scale[((d % 7) + 7) % 7];
 function schedule() {
@@ -119,12 +144,13 @@ function schedule() {
   if (nextT < now() - 0.2) nextT = now() + 0.05;          // la pestaña estuvo dormida
   while (nextT < now() + 0.16) {
     if (pending && (!theme || step % 8 === 0)) {          // cambia de tema a tiempo, no a media nota
-      theme = pending; pending = null; step = 0; bars = 0; mix(0.35);
+      theme = pending; pending = null; step = 0; bars = 0; pace = PACE[tension]; mix(0.35);
     }
-    const T = THEMES[theme], s16 = 60 / T.bpm / 4;
+    if (step % 16 === 0) pace += (PACE[tension] - pace) * 0.5;      // el pulso sube poco a poco, nunca de golpe
+    const T = THEMES[theme], s16 = 60 / (T.bpm * pace) / 4;
     if (vol.music > 0) playStep(T, step, nextT, s16);
     nextT += s16; step = (step + 1) % 64;
-    if (step === 0) bars++;
+    if (step === 0 && ++bars % 3 === 0 && isTitle(theme) && !pending) pending = nextTitle();
   }
 }
 function playStep(T, s, at, s16) {
@@ -134,13 +160,17 @@ function playStep(T, s, at, s16) {
   const b = T.bass[i];
   if (b !== '.' && b !== '-') bass(mtof(degree(T, ch + +b) - 12), at, s16 * hold(T.bass, i) * 0.9);
   const a = T.arp[i];
-  if (a !== '.' && level > 0 | theme === 'title') ARP[T.arpWave](mtof(degree(T, ch + +a) + 12), at, s16);
+  if (a !== '.' && level > 0 | isTitle(theme)) ARP[T.arpWave](mtof(degree(T, ch + +a) + 12), at, s16);
   // la melodía descansa una vuelta de cada tres para no cansar
   const l = T.lead[s];
-  if (l !== '.' && l !== '-' && bars % 3 !== 2 && level > 1 | theme === 'title' | theme === 'shop') lead(mtof(degree(T, +l) + 12), at, s16 * hold(T.lead, s) * 0.95);
+  if (l !== '.' && l !== '-' && bars % 3 !== 2 && level > 1 | isTitle(theme) | theme === 'shop') lead(mtof(degree(T, +l) + 12), at, s16 * hold(T.lead, s) * 0.95);
   const [d1, d2] = T.drums;
   if (level > 0) { drum(d1[i], at); drum(d2[i], at); }
-  if (heart && (i === 0 || i === 3)) thump(at, i ? 0.35 : 0.5);
+  if (tension && i === 0) drone(mtof(degree(T, ch) - 24), at, s16 * 16);
+  if (tension === 2) {
+    if (i === 0 || i === 3) thump(at, i ? 0.35 : 0.5);                     // latido
+    if (i === 6 || i === 14 && bar % 2) chime(mtof(degree(T, ch) + (i === 6 ? 37 : 36)), at);   // campana lejana que roza la nota
+  }
 }
 function env(g, at, a, peak, dur, rel = 0.05) {
   g.gain.setValueAtTime(0.0001, at);
@@ -161,6 +191,19 @@ function pad(f, at, dur) {
   env(g, at, dur * 0.3, 0.05, dur, 0.4);
   osc('sawtooth', f, at, at + dur + 0.5, lp, -7); osc('sawtooth', f, at, at + dur + 0.5, lp, 7);
   lp.connect(g).connect(layer.pad);
+}
+// tensión ambiental: un fondo grave que respira y una campana con mucho eco
+function drone(f, at, dur) {
+  const g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.Q.value = 3; lp.frequency.setValueAtTime(140, at); lp.frequency.linearRampToValueAtTime(tension > 1 ? 520 : 340, at + dur * 0.6); lp.frequency.linearRampToValueAtTime(140, at + dur);
+  env(g, at, dur * 0.25, 0.13, dur, 0.5);
+  osc('sawtooth', f * 2, at, at + dur + 0.6, lp, -9); osc('sawtooth', f * 2, at, at + dur + 0.6, lp, 9); osc('triangle', f * 3, at, at + dur + 0.6, lp);
+  lp.connect(g).connect(layer.dark);
+}
+function chime(f, at) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.03, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.8);
+  osc('sine', f, at, at + 1.85, g); g.connect(layer.dark);
 }
 function bass(f, at, dur) {
   const g = ctx.createGain();
@@ -314,4 +357,4 @@ export function roar(id, mood = 1) {                     // mood: 1 entrada, 0.6
   trem.connect(out); out.connect(sfxBus); out.connect(e).connect(wet);
 }
 let meter = null;
-export const audioInfo = () => ({ on: !!ctx, meter, state: ctx?.state, theme, level, step, now: ctx ? now() : 0, themes: Object.keys(THEMES), fx: Object.keys(FX), lens: Object.fromEntries(Object.entries(THEMES).map(([k, T]) => [k, [T.lead.length, T.arp.length, T.bass.length, T.drums[0].length, T.drums[1].length]])) });
+export const audioInfo = () => ({ on: !!ctx, meter, state: ctx?.state, theme, level, step, tension, pace, now: ctx ? now() : 0, themes: Object.keys(THEMES), fx: Object.keys(FX), lens: Object.fromEntries(Object.entries(THEMES).map(([k, T]) => [k, [T.lead.length, T.arp.length, T.bass.length, T.drums[0].length, T.drums[1].length]])) });

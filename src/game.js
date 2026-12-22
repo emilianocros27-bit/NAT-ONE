@@ -4,7 +4,7 @@ import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt } from './data.j
 import { ITEMS, ITEM } from './items.js';
 import { buildBoss, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
 import { buildRelic, buildCandle, RELIC_IDS } from './relics.js';
-import { startAudio, setVolumes, playTheme, setIntensity, setHeart, muffle, roar, sfx as playSfx, audioInfo } from './audio.js';
+import { startAudio, setVolumes, playTheme, setIntensity, setTension, wound, muffle, roar, sfx as playSfx, audioInfo } from './audio.js';
 import { PALETTES, landmark } from './caves.js';
 import { dieGem, dieIcon, drawSpin, spinHand, spinTag, wordmark, lockIcon } from './logo.js';
 import { LORE, FEATS, COACH } from './lore.js';
@@ -700,14 +700,15 @@ plane(mWall, 0, 0, T.z1, 0, Math.PI);               // frente
 /* ---------- sonido ---------- */
 const sfx = (name, o) => { if (!halted) playSfx(name, o); };
 const buzz = p => { if (opt().vib && navigator.vibrate && !halted) try { navigator.vibrate(p); } catch { /* sin vibración */ } };
+const onTable = () => !!(run && fight) && !inShop() && state !== 'title' && state !== 'end';   // los dados solo suenan frente a un jefe
 function applyVolume() { const o = opt(); setVolumes(o.mute ? 0 : o.mus / 100, o.mute ? 0 : o.vol / 100); }
 // elige tema e intensidad según lo que pasa en la mesa
 function tune() {
-  if (state === 'title') { playTheme('title', 1); setHeart(false); return; }
-  if (inShop()) { playTheme('shop', 1); setHeart(false); return; }
+  if (state === 'title') { playTheme('title', 1); setTension(0); return; }
+  if (inShop()) { playTheme('shop', 1); setTension(0); return; }
   if (!fight || !run) return;
-  setHeart(run.hearts === 1 && state !== 'end' && state !== 'dying');
-  if (state === 'end' || state === 'dying') { setIntensity(0); return; }
+  if (state === 'end' || state === 'dying') { setTension(0); setIntensity(0); return; }
+  setTension(run.hearts === 1 ? 2 : fight.hurt ? 1 : 0);           // herido, o con el último corazón
   playTheme(fight.B.final ? 'final' : cavernTheme(fight.B.id), bossAnim.furious || fight.B.final && fight.hp < fight.maxHp * 0.7 ? 3 : fight.throws || fight.B.final ? 2 : 1);
 }
 
@@ -750,7 +751,9 @@ const PAL = {
   fel:    [C(0x2f6b3a), C(0x173a22), C(0x6fae3a)],
   blood:  [C(0x8a0f12), C(0x4f070a), C(0xc21a1a)],
   ash:    [C(0x55505a), C(0x37333b), C(0x77707a)],
-  gold:   [C(0xb8860b), C(0x8a5a00), C(0xe0b040)]
+  gold:   [C(0xb8860b), C(0x8a5a00), C(0xe0b040)],
+  nat20:  [C(0x18b89a), C(0x0c6a6e), C(0x7affd8)],
+  nat1:   [C(0xd01c6a), C(0x6a0c3c), C(0xff5a9a)]
 };
 const pick = a => a[(Math.random() * a.length) | 0];
 function emit(x, y, z, o) {
@@ -802,31 +805,24 @@ function impact(contact, body, v) {
   emit(p.x, p.y + 0.15, p.z, { n: 12 * s + 3, speed: 3 * s, life: 0.5, size: 3, grav: -1, drag: 4, pal: PAL.stone, upBias: 0.6, spread: 0.5 });
   if (v > 14) emit(p.x, p.y + 0.2, p.z, { n: 24, speed: 11, life: 0.35, size: 3, grav: 0, drag: 5, pal: PAL.shadow, upBias: 0.08 });
 }
-// 1 y 20 naturales: los dos sellos de la casa
+// 1 y 20 naturales: sonido, vibración y su propio color de partículas
 let spunAt = 0;
-let hitStop = 0, momentT = 0;
+let hitStop = 0;
 function moment(v) {
   if (v !== 1 && v !== 20) { sfx('settle', { n: v }); return; }
   sfx(v === 1 ? 'die1' : 'die20');
   if (v === 20) stat('nat20');
   buzz(v === 1 ? [70, 50, 160] : [20, 30, 20, 30, 90]);
   camShake = Math.max(camShake, v === 1 ? 0.7 : 0.45);
-  if (v === 1) painFx = 1;
-  const el = $('stamp');
-  el.className = ''; void el.offsetWidth;
-  el.innerHTML = v === 1 ? '<i>NAT</i><b>ONE</b>' : '<i>NAT</i><b>20</b>';
-  el.className = v === 1 ? 'one on' : 'twenty on';
-  clearTimeout(momentT); momentT = setTimeout(() => { el.className = ''; }, 1150);
 }
 let painFx = 0;                                       // tirón de imagen
 // partículas distintas según la puntuación
 function celebrate(d) {
   const { x, y, z } = d.mesh.position, v = d.value;
   if (state !== 'title') moment(v);
-  if (v === 20) {                     // crítico: pilar dorado + anillo de fuego + humo
-    emit(x, y, z, { n: 160, speed: 1.5, vy: 13, life: 1.2, size: 4, grav: -2, drag: 0.8, pal: PAL.gold, spread: 0.9, shape: 1 });
-    emit(x, y, z, { n: 120, speed: 13, life: 0.7, size: 3, grav: -3, drag: 3, pal: PAL.blood.concat(PAL.ember), upBias: 0.06 });
-    emit(x, y + 0.5, z, { n: 60, speed: 3, life: 1.1, size: 5, grav: -4, drag: 2, pal: PAL.shadow, spread: 1.4, shape: 2 });
+  if (v === 20) {                     // 20 natural: destellos turquesa, el único número con ese color
+    emit(x, y + 0.4, z, { n: 90, speed: 8, life: 1, size: 4, grav: 6, drag: 2, pal: PAL.nat20, upBias: 2, shape: 1 });
+    emit(x, y, z, { n: 50, speed: 2, vy: 5, life: 1, size: 3, grav: -2, drag: 1.5, pal: PAL.nat20, spread: 1.2 });
   } else if (v >= 16) {               // gran éxito: destellos dorados y brasas
     emit(x, y + 0.4, z, { n: 70, speed: 8, life: 0.9, size: 4, grav: 6, drag: 2, pal: PAL.gold, upBias: 2, shape: 1 });
     emit(x, y, z, { n: 40, speed: 2, vy: 4, life: 0.9, size: 2, grav: -2, drag: 1.5, pal: PAL.ember, spread: 1.2 });
@@ -837,9 +833,9 @@ function celebrate(d) {
     emit(x, y, z, { n: 30, speed: 1.5, vy: 3, life: 0.9, size: 2, grav: -1, drag: 1.5, pal: PAL.ember, spread: 1.2 });
   } else if (v >= 2) {                // fallo: ceniza que cae
     emit(x, y + 1.6, z, { n: 40, speed: 0.8, life: 1.1, size: 3, grav: 3, drag: 2, pal: PAL.ash, spread: 2.2 });
-  } else {                            // pifia: sangre y humo de sombra
-    emit(x, y + 0.3, z, { n: 60, speed: 7, life: 0.6, size: 3, grav: 25, drag: 1.5, pal: PAL.blood, upBias: 1.4, shape: 2 });
-    emit(x, y, z, { n: 50, speed: 1.5, vy: 2.5, life: 1.2, size: 5, grav: -1, drag: 1.5, pal: PAL.shadow, spread: 1.5 });
+  } else {                            // 1 natural: magenta
+    emit(x, y + 0.4, z, { n: 90, speed: 7, life: 0.9, size: 4, grav: 14, drag: 1.5, pal: PAL.nat1, upBias: 1.4, shape: 1 });
+    emit(x, y, z, { n: 40, speed: 1.5, vy: 2.5, life: 1.1, size: 3, grav: -1, drag: 1.5, pal: PAL.nat1, spread: 1.5 });
   }
 }
 
@@ -1455,10 +1451,19 @@ function genOrder() {
   order.push(rpick(BOSSES.filter(b => b.final)).id);
   return order;
 }
+function seedRun(day) { run.rng = 7; for (const ch of day) run.rng = (run.rng * 131 + ch.charCodeAt(0)) % 2147483646 + 1; for (let k = 0; k < 9; k++) rr(); }
+// los jefes que tocan ese día, sin empezar la partida
+function dailyOrder(day) {
+  const keep = run;
+  run = { rng: 0 }; seedRun(day);
+  const order = genOrder();
+  run = keep;
+  return order;
+}
 function newRun(diff = 1, daily = null) {
   run = { floor: 1, diff, hearts: 3, maxHearts: 3, gold: 4, fams: [], ist: {}, order: [],
     throwsTotal: 0, dealt: 0, kills: 0, lost: 0, best: 0, endless: false, daily, rng: 0, t0: Date.now() };
-  if (daily) { run.rng = 7; for (const ch of daily) run.rng = (run.rng * 131 + ch.charCodeAt(0)) % 2147483646 + 1; for (let k = 0; k < 9; k++) rr(); }
+  if (daily) seedRun(daily);
   run.order = genOrder();
   refreshMaxHearts();
   run.hearts = run.maxHearts;
@@ -1681,13 +1686,13 @@ function launch(d, sx, sy, curl = 0) {
     if (iv > 1.5 && performance.now() - d.lastTick > 50) {
       d.lastTick = performance.now();
       const v = state === 'title' ? iv * 0.3 : iv;
-      sfx(e.body.material === mWall ? 'rim' : e.body.material === mDie ? 'clack' : 'dice', { v, pan: b.position.x / T.hw * 0.6 });
+      if (onTable()) sfx(e.body.material === mWall ? 'rim' : e.body.material === mDie ? 'clack' : 'dice', { v, pan: b.position.x / T.hw * 0.6 });
       if (iv > 9 && state !== 'title') buzz(Math.min(18, iv));
     }
     if (iv > 2) impact(e.contact, b, iv);
   });
   world.addBody(b);
-  if (state !== 'title') { sfx('whoosh', { pan: v.x * 0.05 }); buzz(12); }
+  if (onTable()) { sfx('whoosh', { pan: v.x * 0.05 }); buzz(12); }
   emit(b.position.x, b.position.y, b.position.z, { n: 30, speed: 6, life: 0.35, size: 3, grav: 0, drag: 6, pal: PAL.shadow });
   Object.assign(d, { body: b, state: 'rolling', value: null, restT: 0, rollT: 0, hitDie: false, hitWall: false, hits: 0, bounces: 0,
     curved: false, bumped: false, bombed: false, ported: false, webbed: false, portCd: 0 });
@@ -2091,7 +2096,7 @@ async function bossAttack() {
   await wait(320);
   run.hearts--; run.lost++; fight.hurt = true;
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
-  sfx('hurt'); buzz([120, 60, 120]); painFx = 1;
+  sfx('hurt'); if (!halted) wound(); buzz([120, 60, 120]); painFx = 1;
   if (diffAt(8)) { fight.hp = Math.min(fight.maxHp, fight.hp + Math.round(fight.maxHp * 0.1)); toast('El jefe recupera vida', 1200); }
   if (run.hearts <= 0) {
     const bones = run.fams.find(id => ITEM[id].mods?.bones), ankh = run.fams.find(id => ITEM[id].mods?.ankh);
@@ -2764,6 +2769,18 @@ function refreshMenu() {
         <p class="skinhint" id="skinhint"></p></div>
       <button data-act="m-start" class="big blue">Comenzar</button>
       <button data-act="m-back" class="big gold">Volver</button></div>`;
+  } else if (menuView === 'daily') {
+    const foes = dailyOrder(day).map(id => BOSSES.find(b => b.id === id)), last = foes[foes.length - 1];
+    html = `<div class="menu"><h2>Reto del día</h2>
+      <div class="np panel box"><h3>El reto de hoy · ${day.slice(8)}/${day.slice(5, 7)}</h3>
+        <p class="goal">Vence a estos ${foes.length} jefes en orden, hasta <b>${last.name}</b>.</p>
+        <ol class="foes">${foes.map((b, k) => `<li class="${b.final ? 'last' : ''}"><img src="${portraitBoss(b.id)}" alt=""><span>${b.name}</span><i>${k + 1}</i></li>`).join('')}</ol></div>
+      <div class="np panel box"><h3>Cómo funciona</h3>
+        <ul class="dlist" style="--c:#ffd23f"><li>Hoy a todos les tocan los mismos jefes. Mañana cambian.</li><li>Empiezas de cero, con la dificultad de la vela blanca.</li><li>Tu marca es el daño total que hagas en la partida.</li><li>Puedes repetirlo: solo cuenta tu mejor intento.</li></ul>
+        <p class="mark">${done ? `Tu marca de hoy: <b>${done.dealt}</b> de daño · ${done.win ? 'superado' : 'piso ' + done.floor}` : 'Todavía no lo juegas hoy.'}</p>
+        ${loadRun() ? '<p class="warn">Tienes una partida guardada: al empezar el reto se pierde.</p>' : ''}</div>
+      <button data-act="m-dstart" class="big blue">${done ? 'Intentar otra vez' : 'Aceptar el reto'}</button>
+      <button data-act="m-back" class="big gold">Volver</button></div>`;
   } else if (menuView === 'opts') {
     let o = opt(),
       seg = (k, labels) => `<div class="seg">${labels.map((l, i) => `<button class="${o[k] === i ? 'on' : ''}" data-act="opt" data-k="${k}" data-v="${i}">${l}</button>`).join('')}</div>`;
@@ -2870,7 +2887,8 @@ document.addEventListener('click', e => {
   switch (b.dataset.act) {
     case 'm-play': menuView = 'play'; pickDiff = clamp(prof.diff || 1, 1, 8); break;
     case 'm-resume': { const s = loadRun(); if (s) { sfx('buy'); resumeRun(s); } else refreshMenu(); return; }
-    case 'm-daily':
+    case 'm-daily': menuView = 'daily'; break;
+    case 'm-dstart':
       document.body.classList.remove('title'); $('ov').classList.remove('menuov');
       collectAll(); newRun(1, today()); pickScreen(); toast('Reto del día', 1600); sfx('buy'); return;
     case 'm-book': menuView = 'book'; break;
@@ -3444,5 +3462,5 @@ window.__game = {
   slotScreen: i => screenOf(dice[i].mesh.position), shelf: () => shelfBox, shopSlots, shopTap, itemScreen: k => camOf(itemPos(shopSlots[k]), shopCam), potionScreen: () => camOf(itemPos(potionSlot), shopCam), startFight, openShop, rebuildFams, setHp: v => { fight.hp = v; updateHud(); },
   fightBoss: (id, f) => { run.floor = f; run.order[f - 1] = id; run.nextTraps = null; leaveShop(); hideOverlay(); startFight(); },
   give: id => { run.fams.push(id); afterFams(); }, get prof() { return prof; }, chestScreen: () => camOf(itemPos(chestSlot), shopCam),
-  hand: spinHand, icon: relicIcon, relicIds: RELIC_IDS, boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
+  hand: spinHand, icon: relicIcon, relicIds: RELIC_IDS, boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, tune, celebrate, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
 };
