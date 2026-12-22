@@ -2779,6 +2779,7 @@ function refreshMenu() {
       <button data-act="m-back" class="big gold">Volver</button></div>`;
   } else html = bookHtml(P);
   showOverlay(html), $('ov').classList.add('menuov');
+  document.querySelectorAll('canvas.spin').forEach(c => drawSpin(c, spunAt));       // el logo nunca parpadea al cambiar de menú
   bindVols();
 }
 const VOLS = [['mus', 'Música'], ['vol', 'Efectos']];
@@ -3047,7 +3048,7 @@ function frame(now) {
     return;
   }
   let dt = Math.min(0.05, (now - last) / 1000);
-  if (state === 'title' && now - spunAt > 38) { spunAt = now; const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; document.querySelectorAll('canvas.spin').forEach(c => drawSpin(c, quiet ? 4600 : now)); }
+  if (state === 'title' && now - spunAt > 38) { spunAt = now; const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; document.querySelectorAll('canvas.spin').forEach(c => drawSpin(c, quiet ? 0 : now)); }
   if (hitStop > 0) { hitStop -= dt; dt *= 0.06; }              // el golpe congela la imagen un instante
   painFx = Math.max(0, painFx - dt * 2.6);
   postMat.uniforms.pain.value = opt().shake ? painFx * painFx : 0;
@@ -3398,16 +3399,15 @@ syncControls();
 requestAnimationFrame(frame);
 titleScreen();
 
-/* ---------- portada de NAT ONE: un toque la abre y enciende el sonido ---------- */
+/* ---------- portada: es el mismo logo del menú, más cerca; al tocar se hace para atrás y se acomoda ---------- */
+document.querySelector('link[rel=icon]').href = dieIcon();
 {
-  const sp = $('splash');
-  sp.querySelector('.mark').insertAdjacentHTML('afterbegin', `${spinTag}<img class="word" src="${wordmark()}" alt="NAT ONE">`);
-  document.querySelector('link[rel=icon]').href = dieIcon();
+  const sp = $('splash'), cls = document.body.classList;
   const go = e => {
     if (sp.classList.contains('open')) return;
     e?.preventDefault();
-    ensureAudio(); sp.classList.add('open'); sfx('logo'); buzz([15, 60, 15, 60, 70]);
-    setTimeout(() => { sp.remove(); tune(); }, 1050);
+    ensureAudio(); sp.classList.add('open'); cls.remove('intro'); cls.add('settle'); sfx('logo'); buzz(12);
+    setTimeout(() => { sp.remove(); cls.remove('settle'); tune(); }, 950);
   };
   sp.addEventListener('click', go);
   addEventListener('keydown', go, { once: true });
