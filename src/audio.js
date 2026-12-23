@@ -302,6 +302,11 @@ const FX = {
   boom() { tone('sine', 125, 22, 0.8, 1); const f = hiss('lowpass', 3800, 0.7, 0.8, 0.95); f.frequency.exponentialRampToValueAtTime(120, now() + 0.7); echo(0.8); },
   clang() { for (const f of [523, 871, 1290, 1760]) tone('square', f, f * 0.99, 0.36, 0.035); hiss('highpass', 3500, 1, 0.05, 0.3); echo(0.4); },
   squelch() { tone('sine', 230, 85, 0.17, 0.3); hiss('bandpass', 520, 4, 0.14, 0.4); },
+  glass() { hiss('highpass', 3800, 1, 0.09, 0.7); for (let k = 0; k < 6; k++) { const f = r(2100, 4600); tone('sine', f, f * 0.97, 0.14, 0.07, 0.02 + k * 0.035); } hiss('bandpass', 1400, 2, 0.16, 0.35, 0.02); echo(0.4); },
+  rain() { hiss('highpass', 2600, 0.7, 1.1, 0.22); const f = hiss('bandpass', 700, 0.8, 1.2, 0.25); f.frequency.exponentialRampToValueAtTime(1800, now() + 0.6); echo(0.3); },
+  freeze() { for (let k = 0; k < 7; k++) tone('sine', note(12 + k), note(12 + k) * 1.01, 0.3, 0.06, k * 0.05); hiss('highpass', 4200, 2, 0.5, 0.2); tone('triangle', 900, 180, 0.4, 0.1, 0.1); echo(0.6); },
+  page() { const f = hiss('bandpass', 1200, 1.2, 0.16, 0.3); f.frequency.exponentialRampToValueAtTime(3200, now() + 0.14); },
+  enchant() { FX.page(); [0, 3, 5, 8, 11].forEach((n, i) => { tone('sine', note(5 + n), note(5 + n), 0.5, 0.1, 0.1 + i * 0.07); tone('pulse', note(5 + n), note(5 + n), 0.16, 0.05, 0.1 + i * 0.07); }); echo(0.7); },
   bell() { [1, 2.01, 2.99, 4.2].forEach((m, i) => tone('sine', 990 * m, 988 * m, 0.95 - i * 0.18, 0.15 / (i + 1))); echo(0.6); },
   chest() { tone('sawtooth', 68, 112, 0.42, 0.13); hiss('bandpass', 750, 6, 0.38, 0.18); [0, 1, 2, 4, 5, 7].forEach((n, i) => tone('sine', note(9 + n), note(9 + n), 0.42, 0.09, 0.4 + i * 0.06)); echo(0.7); },
   unlock() { [0, 2, 4, 7].forEach((n, i) => tone('pulse', note(7 + n), note(7 + n), 0.24, 0.09, i * 0.09)); echo(0.5); },
@@ -317,7 +322,7 @@ const FX = {
 function FX_at(d) { for (const [m, t] of [[50, 0], [56, 0.12], [62, 0.24], [74, 0.24]]) tone('pulse', mtof(m), mtof(m), 0.8, 0.09, d + t); echo(0.9); }
 
 // los sonidos cortos necesitan más cuerpo para oírse en la bocina de un celular
-const LOUD = { ui: 2.4, back: 1.6, pop: 2, grab: 2.2, settle: 2, step: 2, coin: 2.6, buy: 1.8, deny: 1.8, bolt: 2.4, whoosh: 2.2, clack: 1.6, relic: 1.4, unlock: 1.6, chest: 1.6, die20: 2, die1: 1.8, boom: 0.8 };
+const LOUD = { page: 2, glass: 1.6, freeze: 2, enchant: 1.6, ui: 2.4, back: 1.6, pop: 2, grab: 2.2, settle: 2, step: 2, coin: 2.6, buy: 1.8, deny: 1.8, bolt: 2.4, whoosh: 2.2, clack: 1.6, relic: 1.4, unlock: 1.6, chest: 1.6, die20: 2, die1: 1.8, boom: 0.8 };
 export function sfx(name, o = {}) {
   if (!ctx || !vol.sfx || !FX[name]) return;
   S = ctx.createGain(); S.gain.value = 0.8 * (LOUD[name] || 1);

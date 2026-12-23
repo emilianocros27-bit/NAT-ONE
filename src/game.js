@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { tinta, oro, inkOf } from './ink.js';
 import { arenaTile, arenaModel } from './arena.js';
-import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt } from './data.js';
+import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt, pixelArt } from './data.js';
 import { ITEMS, ITEM } from './items.js';
-import { buildBoss, buildStand, buildMerchant, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
+import { buildBoss, buildStand, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
 import { buildRelic, buildCandle, RELIC_IDS } from './relics.js';
 import { startAudio, setVolumes, playTheme, setIntensity, setTension, wound, muffle, roar, sfx as playSfx, audioInfo } from './audio.js';
 import { PALETTES, landmark } from './caves.js';
 import { dieGem, dieIcon, drawSpin, spinHand, spinTag, wordmark, lockIcon } from './logo.js';
 import { LORE, FEATS, COACH } from './lore.js';
 import { ROSTER } from './roster.js';
+import { buildMerchant } from './merchant.js';
+import { BREWS, TOMES, DIE_SKIN, buildFlask, buildTome } from './alchemy.js';
 
 /* ---------- constantes ---------- */
 const R = 1.18;                                // radio del d20
@@ -650,10 +652,12 @@ const ag = atlas.getContext('2d');
 const TRI = [[64, 10], [6, 110], [122, 110]];
 const uv = new Float32Array(20 * 6);
 function paintAtlas(g, skin, fog) {
+  let seed = 11; const rnd2 = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   for (let f = 0; f < 20; f++) {
     const ox = (f % 5) * CELL, oy = Math.floor(f / 5) * CELL;
     g.fillStyle = skin.bg;
     g.fillRect(ox, oy, CELL, CELL);
+    if (skin.deco) { g.save(); g.beginPath(); g.rect(ox, oy, CELL, CELL); g.clip(); skin.deco(g, ox, oy, rnd2); g.restore(); }
     g.beginPath();
     TRI.forEach(([x, y], i) => i ? g.lineTo(ox + x, oy + y) : g.moveTo(ox + x, oy + y));
     g.closePath();
@@ -664,6 +668,7 @@ function paintAtlas(g, skin, fog) {
     g.font = `900 ${label.length > 1 ? 58 : 70}px Arial, Helvetica, sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(label, ox + 64, oy + 82, 66);
+    if (skin.deco) { g.lineWidth = 9; g.strokeStyle = skin.bg; g.strokeText(label, ox + 64, oy + 82, 66); g.fillText(label, ox + 64, oy + 82, 66); }   // el número siempre se lee
     if (!fog && (label === '6' || label === '9')) g.fillRect(ox + 50, oy + 104, 28, 5);
   }
 }
@@ -869,7 +874,8 @@ const camDir = new THREE.Vector3();
 function slotPos(i, out = new THREE.Vector3()) {
   const aspect = camera.aspect;
   const sx = (aspect < 1 ? 0.66 : clamp(0.5 / aspect, 0.18, 0.5)) * (N > 3 ? 0.68 : 1);
-  const ndc = new THREE.Vector3((i - (N - 1) / 2) * sx, -0.62, 0.5).unproject(camera);
+  const slim = aspect < 1 && run?.brews.length;
+  const ndc = new THREE.Vector3(slim ? -0.2 + (i - (N - 1) / 2) * (N > 3 ? 0.37 : 0.49) : (i - (N - 1) / 2) * sx, -0.62, 0.5).unproject(camera);
   const dir = ndc.sub(camera.position).normalize();
   camera.getWorldDirection(camDir);
   return out.copy(camBase).addScaledVector(dir, handDist / dir.dot(camDir));
@@ -889,7 +895,29 @@ function setSkin(id) {
   dieTex.needsUpdate = fogTex.needsUpdate = true;
   D20 = iconOf(new THREE.Mesh(geo, dieMat), 12, [0.35, 0.5, 0], 0.56);
 }
+// un dado encantado cambia de material; se pinta la primera vez que hace falta
+const enchLooks = {};
+let fogOn = false;
+function enchLook(id) {
+  if (!enchLooks[id]) {
+    const sk = DIE_SKIN[id], [tex1, tex2] = [false, true].map(fog => {
+      const c = document.createElement('canvas'); c.width = atlas.width; c.height = atlas.height;
+      paintAtlas(c.getContext('2d'), sk, fog);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    });
+    const mat = new THREE.MeshToonMaterial({ map: tex1, gradientMap: grad, emissive: '#ffffff', emissiveMap: tex1, emissiveIntensity: sk.glow * 0.45, transparent: !!sk.alpha, opacity: sk.alpha || 1 }), hand = mat.clone();
+    hand.depthFunc = THREE.AlwaysDepth;
+    enchLooks[id] = { tex: tex1, fog: tex2, mat, hand };
+    fogLook(enchLooks[id]);
+  }
+  return enchLooks[id];
+}
+function fogLook(l) { for (const m of [l.mat, l.hand]) { m.map = m.emissiveMap = fogOn ? l.fog : l.tex; m.needsUpdate = true; } }
+const enchOf = d => run && state !== 'title' && run.ench[d.i] || null;
+const ghost = d => enchOf(d) === 'espectro';
+const ENCH_PAL = Object.fromEntries(Object.entries(TOMES).map(([k, o]) => [k, [C(o.color), C(DIE_SKIN[k].bg), C(0xffffff)]]));
 function setFogDice(on) {
+  fogOn = on; Object.values(enchLooks).forEach(fogLook);
   dieMat.map = handMat.map = on ? fogTex : dieTex;
   dieMat.needsUpdate = handMat.needsUpdate = true;
   scene.fog.near = on ? 14 : 45; scene.fog.far = on ? 46 : 80;
@@ -1031,6 +1059,15 @@ function markBoard() {
   const pattern = trapOn('polvoLunar') ? 'lunar' : trapOn('tenazas') ? 'tenazas' : trapOn('sal') ? 'sal' : trapOn('penumbra') ? (tirMax() - fight.tiradas) % 2 ? 'right' : 'left' : '';
   if (pattern) top.userData.paint(pattern);
 }
+// las runas y el charco de oro son marcas en el tapete: van planas
+function layFlat(type, tex, x, z, size) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02 + zones.length * 0.001, z); m.renderOrder = 1;
+  zoneGroup.add(m); zones.push({ type, x, z, mesh: m, half: size / 2 });
+}
+const layRune = (x, z, size) => layFlat('rune', TILE_TEX.rune, x, z, size);
+const POOL_TEX = spriteTex(pixelArt(28, 28, P => { for (const [x, y, r] of [[14, 14, 11], [7, 9, 5], [21, 8, 5], [21, 20, 6], [8, 21, 5]]) P.ell(x, y, r, r, '#b87810'); for (const [x, y, r] of [[14, 14, 9.5], [7, 9, 3.6], [21, 8, 3.6], [21, 20, 4.6], [8, 21, 3.6]]) P.ell(x, y, r, r, '#f0b82a'); P.ell(11, 11, 4, 2.4, '#ffe98a'); P.ell(19, 18, 2.4, 1.5, '#ffe98a'); P.px(20, 9, '#fffbe0'); P.px(7, 8, '#fffbe0'); }));
+const layPool = () => layFlat('gold', POOL_TEX, fight.pool.x, fight.pool.z, 4.6);
 function placeTable() {
   if (clearHazards(), !run || !fight) return;
   markBoard();
@@ -1051,6 +1088,8 @@ function placeTable() {
         r
       }), [x, z];
     };
+  for (const q of fight.stars) { taken.push({ x: q.x, z: q.z, r: 2 }); layRune(q.x, q.z, 4.2); }
+  if (fight.pool) { taken.push({ ...fight.pool, r: 1.4 }); layPool(); }
   T2('pendulo') && taken.push({
     x: 0,
     z: ZC - 1.5,
@@ -1061,10 +1100,8 @@ function placeTable() {
       let size = TILE_SIZE[type] * (type === 'rune' && modOf('runeSize') || 1),
         [x, z] = spot(size / 2 + 0.2),
         m, tick;
-      if (type === 'rune') {                               // las runas son marcas en el tapete: siguen planas
-        m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: TILE_TEX.rune, alphaTest: 0.5, depthWrite: false }));
-        m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02 + zones.length * 0.001, z); m.renderOrder = 1;
-      } else { ({ group: m, tick } = arenaTile(type, k)); m.position.set(x, 0, z); }
+      if (type === 'rune') { layRune(x, z, size); continue; }
+      ({ group: m, tick } = arenaTile(type, k)); m.position.set(x, 0, z);
       zoneGroup.add(m);
       zones.push({
         type: type,
@@ -1113,7 +1150,7 @@ function placeTable() {
     body.userData = {
       kind: type,
       obj: obj
-    }, world.addBody(body), hz.bodies.push(body);
+    }, body.collisionFilterGroup = 2, world.addBody(body), hz.bodies.push(body);
   }
   if (T2('pendulo')) {
     let obj = buildHazard('pendulo');
@@ -1127,7 +1164,7 @@ function placeTable() {
     body.userData = {
       kind: 'pendulo',
       obj: obj
-    }, world.addBody(body), hz.bodies.push(body), hz.pend = {
+    }, body.collisionFilterGroup = 2, world.addBody(body), hz.bodies.push(body), hz.pend = {
       body: body,
       obj: obj
     };
@@ -1164,7 +1201,7 @@ function hazardHit(d, kind, bodyH) {
       world.removeBody(bodyH), zoneGroup.remove(bodyH.userData.obj);
     }, 0);
     let f = modOf('boom') ? 2 : 1;
-    for (let o of live()) if (o.body && o.state === 'rolling') {
+    for (let o of live()) if (o.body && o.state === 'rolling' && !ghost(o)) {
       let q = o.body.position,
         dx = q.x - bodyH.position.x,
         dz = q.z - bodyH.position.z,
@@ -1221,6 +1258,13 @@ function hazardStep(h) {
     const b = d.body;
     if (!b || d.state !== 'rolling') continue;
     const p = b.position, low = p.y < 1.7;
+    const pull = enchOf(d) === 'iman' ? 15 : fight.fx.arena ? 17 : modOf('runeMagnet') ? 9 : 0;
+    if (pull && b.velocity.length() < (pull > 9 ? 8 : 5)) {
+      let best = null, bd = pull > 9 ? 9 : 6;
+      for (const z of zones) if (z.type === 'rune') { const l = Math.hypot(z.x - p.x, z.z - p.z); if (l < bd) { bd = l; best = z; } }
+      if (best && bd > 0.3) b.applyForce(new CANNON.Vec3((best.x - p.x) / bd * pull, 0, (best.z - p.z) / bd * pull));
+    }
+    if (ghost(d)) { if (world.gravity.x) b.applyForce(new CANNON.Vec3(-world.gravity.x, 0, 0)); continue; }
     if (hz.magnet && trapOn('iman')) {
       mv.set(MAGNET.x - p.x, 0, MAGNET.z - p.z);
       mv.scale(13 / (mv.length() || 1), mv);
@@ -1247,11 +1291,6 @@ function hazardStep(h) {
         emit(other.x, 0.8, other.z, { n: 40, speed: 5, life: 0.5, size: 3, grav: -2, drag: 3, pal: PAL.gold, shape: 2 });
         sfx('portal');
       }
-    }
-    if (modOf('runeMagnet') && b.velocity.length() < 5) {
-      let best = null, bd = 6;
-      for (const z of zones) if (z.type === 'rune') { const l = Math.hypot(z.x - p.x, z.z - p.z); if (l < bd) { bd = l; best = z; } }
-      if (best && bd > 0.3) b.applyForce(new CANNON.Vec3((best.x - p.x) / bd * 9, 0, (best.z - p.z) / bd * 9));
     }
   }
 }
@@ -1476,10 +1515,11 @@ function dailyOrder(day) {
   return order;
 }
 function newRun(diff = 1, daily = null) {
-  run = { floor: 1, diff, hearts: 3, maxHearts: 3, gold: 4, fams: [], ist: {}, order: [],
+  run = { floor: 1, diff, hearts: 3, maxHearts: 3, gold: 4, fams: [], ist: {}, order: [], brews: [], ench: [null, null, null, null], books: [], dry: 0, loot: null,
     throwsTotal: 0, dealt: 0, kills: 0, lost: 0, best: 0, endless: false, daily, rng: 0, t0: Date.now() };
   if (daily) seedRun(daily);
   run.order = genOrder();
+  run.brews = [rpick(['lluvia', 'veneno', 'estrella'])];
   refreshMaxHearts();
   run.hearts = run.maxHearts;
   rebuildFams();
@@ -1543,6 +1583,10 @@ function startFight() {
     round: 1,
     hurt: !1,
     slammed: !1,
+    fx: {},
+    stars: [],
+    pool: null,
+    frozen: 0,
     traps: run.nextTraps || trapsFor(f, B),
     roundId: fightSeq * 100 + 1
   }, run.nextTraps = null, enterFight(true);
@@ -1583,7 +1627,7 @@ function coach(key) {
   el.classList.toggle('off', !coachKey);
   if (coachKey) el.innerHTML = tinta(COACH[coachKey]);
 }
-function coachNext() { coach(['tirar', 'runa', 'combo', 'tiradas', 'estante'].find(k => !prof.told['c_' + k])); }
+function coachNext() { coach(['tirar', 'runa', ...(run.brews.length ? ['frasco'] : []), 'combo', 'tiradas', 'estante'].find(k => !prof.told['c_' + k])); }
 function coachDone() { if (coachKey) { prof.told['c_' + coachKey] = 1; coachKey = null; saveProf(); } $('hint').classList.add('off'); }
 let mapKey = '';
 function renderMap() {
@@ -1600,10 +1644,10 @@ function renderMap() {
 const RUN_KEY = 'nat-one-partida-v1';
 let shopInfo = [0, 0];
 function saveRun() {
-  if (!run || box) return;
+  if (!run || box || flasks.some(f => f.state === 'fly')) return;
   let s = null;
   if (state === 'play' && fight && live().every(d => d.state === 'idle')) s = { kind: 'fight', fight: { ...fight, B: fight.B.id } };
-  else if (inShop()) s = { kind: state, shop: { ids: shopSlots.map(o => o.id), sold: shopSlots.map(o => o.sold), rerollCost, boxUsed, freeBoxDone, info: shopInfo } };
+  else if (inShop()) s = { kind: state, shop: { ids: shopSlots.map(o => o.id), sold: shopSlots.map(o => o.sold), rerollCost, boxUsed, freeBoxDone, info: shopInfo, tome: shopTome } };
   if (s) try { guardar(RUN_KEY, { v: 1, seq: fightSeq, run, ...s }); } catch { /* sin almacenamiento */ }
 }
 function clearSave() { try { localStorage.removeItem(RUN_KEY); } catch { /* sin almacenamiento */ } }
@@ -1618,15 +1662,16 @@ function loadRun() {
 function resumeRun(s) {
   document.body.classList.remove('title'); $('ov').classList.remove('menuov');
   hideOverlay(); collectAll();
-  run = s.run; fightSeq = s.seq;
+  run = { brews: [], ench: [null, null, null, null], books: [], dry: 0, loot: null, ...s.run }; fightSeq = s.seq;
   rebuildFams(); setDiceCount();
-  if (s.kind === 'fight') { fight = { ...s.fight, B: BOSSES.find(b => b.id === s.fight.B), slammed: false }; enterFight(false); }
+  if (s.kind === 'fight') { fight = { fx: {}, stars: [], pool: null, frozen: 0, ...s.fight, B: BOSSES.find(b => b.id === s.fight.B), slammed: false }; enterFight(false); }
   else enterShop(s.kind, s.shop.info[0], s.shop.info[1], s.shop);
 }
 
 /* ---------- HUD ---------- */
 const hudPrev = {};
 function updateHud() {
+  syncFlasks();
   syncControls();
   tune();
   saveRun();
@@ -1678,6 +1723,7 @@ function launch(d, sx, sy, curl = 0) {
   const b = new CANNON.Body({ mass: 1, shape: dieShape, material: mDie, linearDamping: 0.08, angularDamping: 0.18,
     allowSleep: true, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.5 });
   b.position.copy(d.mesh.position);
+  if (ghost(d)) b.collisionFilterMask = ~2;      // atraviesa los objetos de las trampas
   b.position.x = clamp(b.position.x, -T.hw + R, T.hw - R);
   b.position.z = clamp(b.position.z, T.z0 + R, T.z1 - R);
   b.quaternion.copy(d.mesh.quaternion);
@@ -1722,7 +1768,7 @@ function launch(d, sx, sy, curl = 0) {
 }
 function onTableHit() {
   !trapOn('puno') || fight.slammed || state !== 'play' || (fight.slammed = !0, gameDelay(() => bossSlam(() => {
-    for (let d of live()) if (d.state === 'rolling' && d.body) {
+    for (let d of live()) if (d.state === 'rolling' && d.body && !ghost(d)) {
       let b = d.body;
       b.wakeUp(), b.velocity.set(b.velocity.x + (Math.random() - 0.5) * 7, 9 + Math.random() * 4, b.velocity.z + (Math.random() - 0.5) * 7), b.angularVelocity.set((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20), d.restT = 0;
     }
@@ -1777,6 +1823,7 @@ function guardianDamage(ctx) {
   const list = ctx.live;
   const top = list.reduce((a, d) => !a || d.v > a.v ? d : a, null);
   for (const d of list) {
+    if (d.safe) continue;
     let minus = 0,
       mark = '';
     if (trapOn('polvoLunar') && d.far) {
@@ -1841,7 +1888,9 @@ function computeDamage() {
         bounces: d.bounces,
         bumped: d.bumped,
         bombed: d.bombed,
-        ported: d.ported
+        ported: d.ported,
+        ench: enchOf(d),
+        safe: ghost(d)
       };
     }),
     C = makeC(rolls),
@@ -1853,20 +1902,24 @@ function computeDamage() {
       });
     };
   for (let r of rolls) r.d.state === 'gone' && kill(r, 'PERDIDO', '#a070ff');
-  for (let r of rolls) !r.dead && trapOn('espejo') && (r.v = 21 - r.v, C.evs.push({
+  for (let r of rolls) !r.dead && !r.safe && trapOn('espejo') && (r.v = 21 - r.v, C.evs.push({
     die: r.d,
     text: `ESPEJO ${r.nat}\u2192${r.v}`,
     color: '#9ff3ff'
   }));
   for (let r of rolls) r.dead || hook('val', fn => fn(r, C));
+  const spell = (r, text, color = TOMES[r.ench].color) => C.evs.push({ die: r.d, text, color });
+  for (const r of rolls) if (!r.dead && r.ench === 'escarcha' && r.v < 8) { spell(r, `ESCARCHA ${r.v}\u21928`); r.v = 8; }
+  const echo = Math.max(0, ...rolls.filter(r => !r.dead && r.ench !== 'eco').map(r => r.v));
+  for (const r of rolls) if (!r.dead && r.ench === 'eco' && r.v < echo) { spell(r, `ECO ${r.v}\u2192${echo}`); r.v = echo; }
   if (trapOn('robo')) {
-    let t = rolls.filter(r => !r.dead).sort((a, b) => b.v - a.v)[0];
+    let t = rolls.filter(r => !r.dead && !r.safe).sort((a, b) => b.v - a.v)[0];
     t && (kill(t, 'ROBADO', '#ffb030'), t.d.state = 'stolen', t.d.flyT = 0, killFloat(t.d.label), t.d.label = null);
   }
   let sp = fight.traps.includes('pinchos') && !modOf('exile'),
     tame = modOf('tame');
   for (let r of rolls) if (!r.dead) {
-    if (sp && zoneAt('spikes', r.x, r.z)) if (tame) r.tamed = !0;else if (modOf('halfSpikes')) r.half = !0, C.evs.push({
+    if (sp && !r.safe && zoneAt('spikes', r.x, r.z)) if (tame) r.tamed = !0;else if (modOf('halfSpikes')) r.half = !0, C.evs.push({
       die: r.d,
       text: 'PINCHADO ½',
       color: '#ff9f1c'
@@ -1874,7 +1927,7 @@ function computeDamage() {
       kill(r, 'ANULADO');
       continue;
     }
-    if (trapOn('lava') && zoneAt('lava', r.x, r.z)) if (tame) r.tamed = !0;else {
+    if (trapOn('lava') && !r.safe && zoneAt('lava', r.x, r.z)) if (tame) r.tamed = !0;else {
       let o = r.v;
       r.v = Math.max(1, Math.ceil(r.v / 2)), C.evs.push({
         die: r.d,
@@ -1882,7 +1935,7 @@ function computeDamage() {
         color: '#ff6a2a'
       });
     }
-    if (trapOn('telarana') && zoneAt('web', r.x, r.z) && (tame ? r.tamed = !0 : (r.half = !0, C.evs.push({
+    if (trapOn('telarana') && !r.safe && zoneAt('web', r.x, r.z) && (tame ? r.tamed = !0 : (r.half = !0, C.evs.push({
       die: r.d,
       text: 'ATRAPADO ½',
       color: '#c8c8d8'
@@ -1901,6 +1954,7 @@ function computeDamage() {
     text: 'DOMADO +15',
     fam: run.fams.find(id => ITEM[id].mods?.tame)
   }));
+  if (fight.fx.lluvia) for (const r of C.live) { r.dmg += 10; C.evs.push({ die: r.d, text: '+10' }); }
   for (let r of C.live) hook('die', (fn, S, it) => {
     it.late || fn(r, C, S);
   });
@@ -1911,6 +1965,11 @@ function computeDamage() {
     color: '#c890ff',
     fam: rm > 2 ? run.fams.find(id => ITEM[id].mods?.runeMult === rm) : null
   }));
+  for (const r of C.live) {
+    if (r.ench === 'brasa' && r.v >= 11) { r.dmg *= 2; spell(r, 'x2'); }
+    if (r.ench === 'codicia' && r.v >= 15) { C._gold += 2; spell(r, '+2 óbolos'); }
+    if (fight.pool && zoneAt('gold', r.x, r.z)) { C._gold += 3; C.evs.push({ die: r.d, text: '+3 óbolos', color: '#ffc02a' }); }
+  }
   guardianDamage(C);
   for (let r of C.live) r.half && (r.dmg = Math.floor(r.dmg / 2));
   for (let r of C.live) hook('die', (fn, S, it) => {
@@ -2080,6 +2139,8 @@ async function resolve() {
     if (await bossAttack(), run.hearts <= 0) return gameOver();
     fight.tiradas = tirMax(), fight.round++, fight.roundId++, hook('onRound', (fn, S) => fn(R_API(), S)), toast(`Recuperas ${tirMax()} tiradas`, 1500);
   }
+  if (fight.pool && C._gold && C.live.some(r => zoneAt('gold', r.x, r.z))) fight.pool = null;
+  fight.fx = {};
   collectAll(), trapOn('niebla') && setFogDice(!0), placeTable(), state = 'play', updateHud();
   idleT = 0; coachNext();
 }
@@ -2103,6 +2164,11 @@ function hitBoss(dmg) {
   sfx('hit', { p: p01 });
 }
 async function bossAttack() {
+  if (fight.frozen) {
+    fight.frozen = 0; toast(`${fight.B.name} no puede atacar`, 1500); sfx('freeze');
+    const p = bossFocus(); emit(p.x, p.y, p.z + 1, { n: 120, speed: 9, life: 0.9, size: 4, grav: 14, drag: 1.4, pal: BREW_PAL.hielo, spread: 5 });
+    updateHud(); await wait(1200); return;
+  }
   toast(`¡${fight.B.name} ataca!`, 1500);
   bossAnim.lunge = 1; roar(fight.B.id, 1); bossAnim.roar = 0.6;
   await wait(350);
@@ -2140,12 +2206,13 @@ async function bossDefeated() {
   let reward = Math.max(1, 4 + 2 * (fight.tiradas - 1) + modOf('reward') - (diffAt(3) ? 2 : 0)),
     interest = Math.min(Math.floor(run.gold / 5), Math.max(4, modOf('interestCap')));
   if (await wait(1900), run.gold += reward + interest, sfx('coin'), run.floor === FLOORS && !run.endless) return victory();
+  run.loot = lootBrews();
   openShop(reward, interest);
 }
 
 /* ---------- pantallas (menú, tienda, fin) ---------- */
 let offers = [], rerollCost = 1, shopSel = null, box = null, boxUsed = false, freeBoxDone = false;
-const POTION = { name: 'Poción de sangre', price: 4, url: iconOf(buildPotion(), 32, [0.2, 0.5, 0]) };
+const POTION = { name: 'Elixir de sangre', price: 4, url: iconOf(buildPotion(), 32, [0.2, 0.5, 0]) };
 const potionHeal = () => Math.max(1, modOf('potionHeal'));
 const BELL = { name: 'Campana del mercader', desc: 'Cambia las 3 reliquias de la mesa por otras.', url: iconOf(buildBell().group, 32, [0.25, 0.5, 0]) };
 const BOX = { name: 'Caja del mercader', desc: 'Ábrela y elige 1 de 3 reliquias. Algunas solo salen aquí.', url: iconOf(buildChest().group, 32, [0.3, 0.6, 0]) };
@@ -2259,7 +2326,19 @@ const potionSlot = { root: new THREE.Group(), item: potionM, itemY: 0, kind: 'po
 potionSlot.root.add(potionM);
 const bellSlot = { root: new THREE.Group(), item: bellB.group, itemY: 0, kind: 'bell' };
 bellSlot.root.add(bellB.group);
-shopScene.add(potionSlot.root, bellSlot.root);
+// el libro raro va en un atril que solo aparece cuando hay uno
+const tomeSlot = { root: new THREE.Group(), item: null, itemY: 0, kind: 'tome', model: null };
+let shopTome = null;
+function setTome(id) {
+  shopTome = id; tomeSlot.root.clear(); tomeSlot.model = tomeSlot.item = null;
+  if (!id) return;
+  const wood = new THREE.MeshToonMaterial({ map: woodTex(5, '#6a4428', '#5e3c22', '#3a2412', '#8a6440', 1, 0.4), gradientMap: grad }), T0 = buildTome(id), box3 = (w, h, d, x, y, z, rx = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); m.rotation.x = rx; tomeSlot.root.add(m); };
+  box3(1, 0.12, 0.7, 0, 0.06, 0); box3(0.16, 0.5, 0.16, 0, 0.3, -0.12); box3(0.95, 0.09, 0.3, 0, 0.42, 0.2, -0.35);
+  T0.group.position.set(0, 0.98, 0.02); T0.group.rotation.x = -0.32;
+  tomeSlot.root.add(T0.group); tomeSlot.model = T0; tomeSlot.item = T0.group;
+  tomeSlot.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+shopScene.add(potionSlot.root, bellSlot.root, tomeSlot.root);
 [potionM, bellB.group].forEach(o => o.traverse(m => { if (m.isMesh) m.castShadow = true; }));
 // flecha que marca lo que tocaste
 const selArrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
@@ -2310,12 +2389,13 @@ const shopView = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), snap: tru
 let shopFrame = { free: 1, centerY: 0, portrait: true };
 function placeShopSlots(portrait) {
   const L = portrait
-    ? { offers: [[-1.95, -1.9], [1.95, -1.9], [0, 0.7]], potion: [-2.6, 3.0], bell: [2.6, 3.0], chest: [0, 3.2] }
-    : { offers: [[-3.0, -1.4], [0, -1.4], [3.0, -1.4]], potion: [-3.2, 2.4], bell: [3.2, 2.4], chest: [0, 2.5] };
+    ? { offers: [[-1.95, -1.9], [1.95, -1.9], [0, 0.7]], potion: [-2.6, 3.0], bell: [2.6, 3.0], chest: [0, 3.2], tome: [0, -2.2] }
+    : { offers: [[-3.0, -1.4], [0, -1.4], [3.0, -1.4]], potion: [-3.2, 2.4], bell: [3.2, 2.4], chest: [0, 2.5], tome: [1.6, 0.6] };
   shopSlots.forEach((sl, k) => sl.root.position.set(L.offers[k][0], 0, L.offers[k][1]));
   potionSlot.root.position.set(L.potion[0], 0, L.potion[1]);
   bellSlot.root.position.set(L.bell[0], 0, L.bell[1]);
   chestSlot.root.position.set(L.chest[0], 0, L.chest[1]);
+  tomeSlot.root.position.set(L.tome[0], 0, L.tome[1]);
 }
 function layoutShop() {
   let w = innerWidth,
@@ -2383,7 +2463,7 @@ function updateShopCam(dt) {
   shopCam.position.copy(shopView.pos);
   shopCam.lookAt(shopView.tgt);
 }
-const SLOT_OF = { potion: potionSlot, bell: bellSlot, chest: chestSlot };
+const SLOT_OF = { potion: potionSlot, bell: bellSlot, chest: chestSlot, tome: tomeSlot };
 const selSlot = () => !shopSel ? null : shopSel.kind === 'offer' ? (shopSlots[shopSel.k].item ? shopSlots[shopSel.k] : null)
   : shopSel.kind === 'boxitem' ? box && box.slots[shopSel.k] : SLOT_OF[shopSel.kind] || null;
 const camOf = (v, cam) => {
@@ -2396,13 +2476,15 @@ function shopTargets() {
   if (state === 'shop') {
     list.push({ sl: potionSlot, kind: 'potion' }, { sl: bellSlot, kind: 'bell' });
     if (!boxUsed) list.push({ sl: chestSlot, kind: 'chest' });
+    if (shopTome) list.push({ sl: tomeSlot, kind: 'tome' });
   }
   return list;
 }
 const itemPos = sl => sl.kind === 'boxitem' ? sl.holder.getWorldPosition(new THREE.Vector3())
-  : sl.root.position.clone().add(new THREE.Vector3(0, sl.kind ? 0.6 : sl.itemY, 0));
+  : sl.root.position.clone().add(new THREE.Vector3(0, sl.kind === 'tome' ? 1 : sl.kind ? 0.6 : sl.itemY, 0));
 const tagKey = tg => tg.kind === 'offer' ? tg.sl.k : tg.kind === 'boxitem' ? 'b' + tg.k : tg.kind;
 function renderTags() {
+  dicePanel();
   const tags = shopTargets().map(tg => {
     const { sl, kind } = tg;
     let txt, cls = '';
@@ -2414,6 +2496,7 @@ function renderTags() {
       txt = '<span>ELIGE</span>'; cls = 'free';
     } else if (kind === 'potion') { txt = priceTag(POTION.price); if (run.gold < POTION.price || run.hearts >= run.maxHearts) cls = 'no'; }
     else if (kind === 'chest') { txt = priceTag(boxPrice()); if (run.gold < boxPrice()) cls = 'no'; }
+    else if (kind === 'tome') { txt = priceTag(tomePrice()); if (run.gold < tomePrice()) cls = 'no'; }
     else { txt = priceTag(rerollCost); if (run.gold < rerollCost) cls = 'no'; }
     return `<div class="ptag ${cls}" data-k="${tagKey(tg)}">${txt}</div>`;
   });
@@ -2454,6 +2537,10 @@ function selectShop(sel) {
     icon = POTION.url, name = POTION.name, desc = `Recupera ${potionHeal()} coraz\xF3n${potionHeal() > 1 ? 'es' : ''}.`;
     let why = run.hearts >= run.maxHearts ? 'Vida llena' : run.gold < POTION.price ? 'Te faltan óbolos' : '';
     btn = `<button data-act="potion" class="go red" ${why ? 'disabled' : ''}>${why || 'Beber ' + coinTag(POTION.price)}</button>`;
+  } else if (sel.kind === 'tome') {
+    const T1 = TOMES[shopTome], why = run.books.length >= MAX_BOOKS ? 'Ya llevas 2 libros' : run.gold < tomePrice() ? 'Te faltan óbolos' : '';
+    icon = tomeIcon(shopTome), name = T1.name, desc = T1.desc;
+    btn = `<button data-act="buytome" class="go gold" ${why ? 'disabled' : ''}>${why || 'Comprar ' + coinTag(tomePrice())}</button>`;
   } else if (sel.kind === 'bell') icon = BELL.url, name = BELL.name, desc = BELL.desc, btn = `<button data-act="reroll" class="go blue" ${run.gold < rerollCost ? 'disabled' : ''}>Tocar ${coinTag(rerollCost)}</button>`;else if (sel.kind === 'chest') icon = BOX.url, name = BOX.name, desc = BOX.desc + (modOf('boxN') ? ` Con tus reliquias trae ${3 + modOf('boxN')}.` : ''), btn = `<button data-act="box" class="go purple" ${run.gold < boxPrice() ? 'disabled' : ''}>Abrir ${coinTag(boxPrice())}</button>`;else {
     let F = FAM[sel.id];
     icon = F.url, name = F.name, desc = F.desc + ' (tuya)', btn = `<button data-act="sell" data-id="${F.id}" class="go purple">Vender +${coinTag(sellOf(F.id))}</button>`;
@@ -2528,7 +2615,7 @@ function foeCard(B, f, traps, side = '') {
 }
 function enterShop(mode, reward = 0, interest = 0, saved = null) {
   shopInfo = [reward, interest];
-  if (state = mode, hideOverlay(), rerollCost = modOf('freeReroll') ? 0 : 1, boxUsed = !1, freeBoxDone = !1, box = null, setOffers(saved ? saved.ids : pickOffers(3)), potionSlot.root.visible = bellSlot.root.visible = mode === 'shop', $('shophead').querySelector('.store-sign').textContent = mode === 'pick' ? 'REGALO' : 'TIENDA', $('shoptitle').textContent = mode === 'pick' ? 'El mercader' : 'El mercader', mode === 'pick') $('shopsub').innerHTML = `<span class="say">Elige una reliquia gratis para empezar el descenso.</span>${foeCard(bossOf(1), 1, bossOf(1).traps)}`;else {
+  if (state = mode, hideOverlay(), rerollCost = modOf('freeReroll') ? 0 : 1, boxUsed = !1, freeBoxDone = !1, box = null, setOffers(saved ? saved.ids : pickOffers(3)), potionSlot.root.visible = bellSlot.root.visible = mode === 'shop', setTome(saved ? saved.tome || null : mode === 'shop' ? rollTome() : null), $('shophead').querySelector('.store-sign').textContent = mode === 'pick' ? 'REGALO' : 'TIENDA', $('shoptitle').textContent = mode === 'pick' ? 'El mercader' : 'El mercader', mode === 'pick') $('shopsub').innerHTML = `<span class="say">Elige una reliquia gratis para empezar el descenso.</span>${foeCard(bossOf(1), 1, bossOf(1).traps)}`;else {
     let nb = saved && run.nextTraps ? bossOf(run.floor + 1) : prepNext();
     $('shopsub').innerHTML = foeCard(nb, run.floor + 1, run.nextTraps, reward ? `<span class="won"><small>Botín</small><b>${coinTag('+' + reward)}</b>${interest ? `<small>Interés</small><b>${coinTag('+' + interest)}</b>` : ''}</span>` : '');
   }
@@ -2539,11 +2626,12 @@ function enterShop(mode, reward = 0, interest = 0, saved = null) {
   }
   hideIntro(); coach(null);
   clearTable(), clearHazards(), smokeKey = 'shop', shopView.snap = !0, $('shopui').classList.remove('hidden'), $('nextbtn').style.display = mode === 'shop' ? '' : 'none', updateHud(), layoutShelf(), layoutShop(), selectShop(null), renderTags();
+  if (mode === 'shop' && run.loot) lootScreen();
 }
 function leaveShop() { $('shopui').classList.add('hidden'); $('ptags').innerHTML = ''; if (box) { box.slots.forEach(sl => chestSlot.root.remove(sl.holder)); box = null; } }
 function pickScreen() { run.floor = 0; enterShop('pick'); }
 function openShop(reward, interest) { enterShop('shop', reward, interest); }
-function goNext() { leaveShop(); run.floor++; startFight(); }
+function goNext() { leaveShop(); hideOverlay(); run.loot = null; run.floor++; startFight(); }
 function shopTap(x, y) {
   const r = relicAt(x, y);
   if (r && state === 'shop' && !box) { selectShop({ kind: 'owned', id: r.id }); r.swing = 0.7; sfx('pop'); return; }
@@ -2570,8 +2658,10 @@ function updateShop(dt, t) {
   updateBox(dt, t), bellB.bell.rotation.z = shopSel && shopSel.kind === 'bell' ? Math.sin(t * 14) * 0.15 : 0, potionM.rotation.y = t * 0.6, candles.forEach((c, k) => {
     let f = 0.85 + Math.sin(t * 17 + k * 3) * 0.08 + Math.sin(t * 7.3 + k) * 0.07;
     c.l.intensity = 9 * f, c.f.scale.y = f;
-  }), merchant.head.rotation.set(Math.sin(t * 0.6) * 0.04, Math.sin(t * 0.4) * 0.12, 0);
+  });
+  tomeSlot.model?.update(t);
   let tsl = selSlot();
+  merchant.update(dt, t, tsl && itemPos(tsl));
   if (selArrow.visible = !!tsl, tsl) {
     let p = itemPos(tsl);
     selArrow.position.set(p.x, p.y + (tsl.kind === 'boxitem' ? 0.75 : tsl.kind ? 0.95 : 1.05) + Math.abs(Math.sin(t * 4)) * 0.12, p.z), selArrow.rotation.y = t * 2;
@@ -2581,10 +2671,226 @@ function updateShop(dt, t) {
       sl = k[0] === 'b' && k !== 'bell' ? box && box.slots[+k.slice(1)] : SLOT_OF[k] || shopSlots[+k];
     if (!sl) continue;
     let p = itemPos(sl);
-    p.y += sl.kind === 'boxitem' ? -0.7 : sl.kind === 'chest' ? -0.55 : sl.kind ? -0.75 : -sl.itemY + 0.02;
+    p.y += sl.kind === 'boxitem' ? -0.7 : sl.kind === 'chest' ? -0.55 : sl.kind === 'tome' ? -1.05 : sl.kind ? -0.75 : -sl.itemY + 0.02;
     let s = camOf(p, shopCam);
     el.style.left = s.x.toFixed(0) + 'px', el.style.top = s.y.toFixed(0) + 'px', el.style.opacity = !tsl || sl === tsl || sl.kind === 'boxitem' ? 1 : 0;
   }
+}
+/* ---------- pociones: frascos junto a los dados que se arrastran y se rompen en la mesa ---------- */
+const MAX_BREWS = 3, MAX_BOOKS = 2;
+const BREW_PAL = { lluvia: [C(0x3a8ae8), C(0x8ad0ff), C(0xe0f4ff)], arena: [C(0xc89040), C(0xe8c078), C(0x9a6a2a)], acido: [C(0x6ac81e), C(0xc8ff5a), C(0x2f6a10)], veneno: [C(0x8a3ad0), C(0xc87aff), C(0x4a1a7a)],
+  hielo: [C(0xa8ecff), C(0xffffff), C(0x5ab0e0)], estrella: [C(0xffe07a), C(0xfff8d0), C(0x8a7af0)], oro: [C(0xffc02a), C(0xffe98a), C(0xa86a10)] };
+const FLASK_K = 0.105;                                    // tamaño del frasco según lo lejos que está de la cámara
+const flasks = Array.from({ length: MAX_BREWS }, (_, i) => {
+  const mesh = new THREE.Group(); mesh.visible = false; scene.add(mesh);
+  return { i, brew: true, id: null, mesh, model: null, state: 'idle', t: 0 };
+});
+const brewIcon = id => iconCache['p_' + id] || (iconCache['p_' + id] = iconOf(buildFlask(id).group, 48, [0.15, 0.3, 0], 0.55));
+const tomeIcon = id => iconCache['l_' + id] || (iconCache['l_' + id] = iconOf(buildTome(id).group, 48, [0.12, 0.42, 0], 0.55));
+const enchIcon = id => { const k = 'd_' + (id || prof.skin); return iconCache[k] || (iconCache[k] = iconOf(new THREE.Mesh(geo, id ? enchLook(id).mat : dieMat), 48, [0.35, 0.5, 0], 0.56)); };
+const brewRoom = () => state === 'play' && !fight.fx.used && live().every(d => d.state === 'idle') && !flasks.some(f => f.state === 'fly');
+function syncFlasks() {
+  flasks.forEach((f, i) => {
+    const id = run && run.brews[i] || null;
+    if (f.id === id) return;
+    f.id = id; f.mesh.clear(); f.model = null; f.state = 'idle';
+    if (!id) return;
+    f.model = buildFlask(id); f.mesh.add(f.model.group);
+    flaskPos(i, f.mesh.position);
+  });
+}
+function flaskPos(i, out = new THREE.Vector3()) {
+  const tall = camera.aspect < 1, D = handDist * 0.72;
+  const ndc = tall ? new THREE.Vector3(0.83, -0.33 - i * 0.17, 0.5) : new THREE.Vector3(clamp(0.5 / camera.aspect, 0.18, 0.5) * 1.78 + i * 0.25 / camera.aspect, -0.62, 0.5);
+  const dir = ndc.unproject(camera).sub(camera.position).normalize();
+  camera.getWorldDirection(camDir);
+  return out.copy(camBase).addScaledVector(dir, D / dir.dot(camDir));
+}
+function flaskAt(x, y, reach) {
+  if (state !== 'play') return null;
+  let best = null, bd = Math.min(reach, 46);
+  for (const f of flasks) if (f.id && f.state === 'idle') { const s = screenOf(f.mesh.position), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = f; } }
+  if (best && !brewRoom()) { toast(fight.fx.used ? 'Solo una poción por tirada' : 'Lánzala antes que los dados', 1300); sfx('deny'); return null; }
+  return best;
+}
+// dónde caería: un punto de la mesa, el jefe, o nada si sigue sobre tu mano
+function aimAt(x, y) {
+  ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  const o = ray.ray.origin, v = ray.ray.direction, z = v.y < 0 ? o.z - v.z * o.y / v.y : -99;
+  if (z < T.z0 + 0.2) return { boss: true, x: 0, z: T.z0 };
+  if (z > T.z1 - 2.2) return null;
+  return { x: clamp(o.x - v.x * o.y / v.y, -T.hw + 1, T.hw - 1), z };
+}
+const aimRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.05, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false, transparent: true, opacity: 0.85 }));
+aimRing.rotation.x = -Math.PI / 2; aimRing.renderOrder = 3; aimRing.visible = false; scene.add(aimRing);
+function showAim(a) {
+  aimRing.visible = !!a;
+  if (!a) return;
+  aimRing.material.color.set(BREWS[held.id].color);
+  if (a.boss) { const p = bossFocus(); aimRing.position.set(p.x, p.y, p.z + 3); aimRing.rotation.x = 0; aimRing.scale.setScalar(2.6); }
+  else { aimRing.position.set(a.x, 0.06, a.z); aimRing.rotation.x = -Math.PI / 2; aimRing.scale.setScalar({ acido: 3, estrella: 2, oro: 2.2 }[held.id] || 1.2); }
+}
+function releaseFlask(f, e, sx, sy) {
+  f.state = 'idle'; aimRing.visible = false;
+  if (Math.hypot(e.clientX - samples[0].x, e.clientY - samples[0].y) < 14) {
+    $('info').innerHTML = `<img src="${brewIcon(f.id)}" alt=""><div><b>${BREWS[f.id].name}</b><p>${tinta(BREWS[f.id].desc)}</p></div>`;
+    $('info').classList.add('on'); clearTimeout(infoTimer); infoTimer = setTimeout(() => $('info').classList.remove('on'), 3200); sfx('pop');
+    return;
+  }
+  const a = aimAt(e.clientX + sx * innerHeight * 0.1, e.clientY - sy * innerHeight * 0.1);
+  if (!a || !brewRoom()) return;
+  if (f.id === 'acido' && !fight.traps.some(trapOn)) { toast('No hay trampas que disolver', 1300); sfx('deny'); return; }
+  $('info').classList.remove('on'); hideIntro(); if (coachKey === 'frasco') coachDone();
+  Object.assign(f, { state: 'fly', t: 0, aim: a, from: f.mesh.position.clone(), s0: f.mesh.scale.x, to: a.boss ? bossFocus() : new THREE.Vector3(a.x, 0.4, a.z) });
+  idleT = 0; sfx('whoosh'); updateHud();
+}
+function updateFlasks(dt, t) {
+  const on = !!run && (state === 'play' || state === 'resolve');
+  for (const f of flasks) {
+    f.mesh.visible = on && !!f.id;
+    if (!f.mesh.visible) continue;
+    f.model.update(t);
+    if (f.state === 'fly') {
+      f.t = Math.min(1, f.t + dt / 0.5);
+      f.mesh.position.lerpVectors(f.from, f.to, f.t); f.mesh.position.y += Math.sin(f.t * Math.PI) * 2.4;
+      f.mesh.scale.setScalar(f.s0 + (1.5 - f.s0) * f.t); f.mesh.rotation.set(-f.t * 7, 0, f.t * 2);
+      emit(f.mesh.position.x, f.mesh.position.y, f.mesh.position.z, { n: 3, speed: 1, life: 0.4, size: 3, grav: 0, drag: 2, pal: BREW_PAL[f.id] });
+      if (f.t >= 1) breakFlask(f);
+      continue;
+    }
+    const s = handDist * 0.72 * FLASK_K * (camera.aspect < 1 ? 0.95 : 1.05), ready = brewRoom() || f.state === 'held';
+    if (f.state === 'idle') { const p = flaskPos(f.i); p.y += Math.sin(t * 1.9 + f.i * 1.7) * 0.05; f.mesh.position.lerp(p, 1 - Math.exp(-dt * 10)); }
+    f.mesh.scale.setScalar(s * (f.state === 'held' ? 1.3 : ready ? 1 : 0.82));
+    f.mesh.rotation.set(0.1, Math.sin(t * 0.9 + f.i) * 0.35, f.state === 'held' ? Math.sin(t * 10) * 0.12 : 0);
+  }
+  if (aimRing.visible) { if (!held) aimRing.visible = false; aimRing.rotation.z = t * 1.5; }
+  weather(dt, t);
+}
+function breakFlask(f) {
+  const { id, aim: a, to: p } = f;
+  f.state = 'idle'; f.mesh.rotation.set(0, 0, 0);
+  if (!run || state !== 'play') return;
+  run.brews.splice(f.i, 1); flasks.forEach(o => { o.id = null; }); fight.fx.used = 1;
+  sfx('glass'); buzz(40); camShake = 0.45; stat('brews');
+  emit(p.x, p.y + 0.3, p.z, { n: 90, speed: 9, life: 0.8, size: 4, grav: 12, drag: 1.4, pal: BREW_PAL[id], upBias: 1.3 });
+  emit(p.x, p.y + 0.3, p.z, { n: 40, speed: 6, life: 0.6, size: 2, grav: 16, drag: 1, pal: BREW_PAL.hielo, upBias: 1.2 });
+  toast(BREWS[id].name, 1200);
+  BREW_FX[id](a);
+  updateHud();
+}
+const ZONE_TRAP = { spikes: 'pinchos', pit: 'foso', web: 'telarana', ice: 'hielo', lava: 'lava', portalA: 'portales', portalB: 'portales', hongo: 'hongos', muro: 'muros', bomba: 'bombas', tentaculo: 'tentaculo', pendulo: 'pendulo' };
+function dissolve(k) {
+  fight.traps = fight.traps.filter(o => o !== k);
+  const puff = (x, z) => emit(x, 0.5, z, { n: 50, speed: 3, vy: 2, life: 0.9, size: 4, grav: -1, drag: 2, pal: BREW_PAL.acido, spread: 1.8, shape: 2 });
+  zones = zones.filter(z => { if (ZONE_TRAP[z.type] !== k) return true; zoneGroup.remove(z.mesh); puff(z.x, z.z); return false; });
+  hz.bodies = hz.bodies.filter(b => { if (ZONE_TRAP[b.userData.kind] !== k) return true; world.removeBody(b); zoneGroup.remove(b.userData.obj); puff(b.position.x, b.position.z); return false; });
+  if (k === 'tentaculo') hz.tents = [];
+  if (k === 'pendulo') hz.pend = null;
+  if (k === 'iman' && hz.magnet) { zoneGroup.remove(hz.magnet); hz.magnet = null; puff(MAGNET.x, MAGNET.z); }
+  if (k === 'viento') hz.wind = 0;
+  if (k === 'inclina') { hz.tilt = 0; world.gravity.set(0, -38, 0); }
+  if (k === 'niebla') setFogDice(false);
+  top.userData.paint(''); markBoard();
+  floatText(`${TRAPS[k].name} fuera`, bossFocus(), { color: '#c8ff5a', life: 1.6 });
+}
+const BREW_FX = {
+  lluvia() { fight.fx.lluvia = 1; sfx('rain'); },
+  arena() { fight.fx.arena = 1; sfx('rain'); },
+  acido(a) {
+    const r = 3.2, near = (x, z) => !a.boss && Math.hypot(x - a.x, z - a.z) < r, hitK = new Set();
+    for (const z of zones) if (ZONE_TRAP[z.type] && near(z.x, z.z)) hitK.add(ZONE_TRAP[z.type]);
+    for (const b of hz.bodies) if (near(b.position.x, b.position.z)) hitK.add(ZONE_TRAP[b.userData.kind]);
+    if (hz.magnet && near(MAGNET.x, MAGNET.z)) hitK.add('iman');
+    const alive = [...hitK].filter(trapOn);
+    (alive.length ? alive : [pick(fight.traps.filter(trapOn))]).forEach(dissolve);
+    sfx('squelch');
+  },
+  veneno(a) {
+    hitBoss(Math.round(fight.maxHp * (a.boss ? 0.12 : 0.05))); sfx('squelch');
+    const p = bossFocus(); emit(p.x, p.y, p.z + 1, { n: 90, speed: 3, vy: 2, life: 1.3, size: 5, grav: -1, drag: 1.5, pal: BREW_PAL.veneno, spread: 5, shape: 2 });
+    if (fight.hp <= 0) bossDefeated();
+  },
+  hielo() { fight.frozen = 1; sfx('freeze'); },
+  estrella(a) { const x = clamp(a.x, -T.hw + 2, T.hw - 2), z = clamp(a.z, T.z0 + 2, T.z1 - 3.4); fight.stars.push({ x, z }); layRune(x, z, 4.2); sfx('portal'); },
+  oro(a) { fight.pool = { x: clamp(a.x, -T.hw + 2, T.hw - 2), z: clamp(a.z, T.z0 + 2, T.z1 - 3.4) }; layPool(); sfx('coin'); }
+};
+// el ambiente cambia mientras dura la poción: lluvia, arena, hielo sobre el jefe
+const skyLight = new THREE.HemisphereLight(0xffffff, 0x20183a, 0); scene.add(skyLight);
+const iceRim = new THREE.Group(); scene.add(iceRim);
+{
+  const ice = [0xa8ecff, 0xdff8ff, 0x6ab8e8].map(c => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, emissive: c, emissiveIntensity: 0.18 }));
+  for (let k = 0; k < 17; k++) { const h = 1 + rnd() * 2.1, m = new THREE.Mesh(new THREE.ConeGeometry(0.42 + rnd() * 0.25, h, 5), ice[k % 3]); m.position.set(-T.hw - 0.4 + k * (T.hw * 2 + 0.8) / 16, RIM + h / 2 - 0.2, T.z0 - 0.5 + rnd() * 0.5); m.rotation.set((rnd() - 0.5) * 0.4, rnd() * 3, (rnd() - 0.5) * 0.7); m.castShadow = true; iceRim.add(m); }
+}
+function weather(dt, t) {
+  const F = run && fight && (state === 'play' || state === 'resolve') ? fight.fx : {}, cold = !!(run && fight && fight.frozen && !inShop() && state !== 'title');
+  const c = F.lluvia ? 0x4a9aff : F.arena ? 0xffb050 : cold ? 0x9ae4ff : 0;
+  if (c) skyLight.color.lerp(C(c), 1 - Math.exp(-dt * 6));
+  skyLight.intensity += ((c ? 1.3 : 0) - skyLight.intensity) * (1 - Math.exp(-dt * 4));
+  iceRim.visible = cold || iceRim.scale.y > 0.05; iceRim.scale.y += ((cold ? 1 : 0.01) - iceRim.scale.y) * (1 - Math.exp(-dt * 9));
+  const X = () => (Math.random() * 2 - 1) * T.hw, Z = () => T.z0 + Math.random() * (T.z1 - T.z0);
+  if (F.lluvia) for (let k = 0; k < 3; k++) { emit(X(), 9, Z(), { n: 2, speed: 0, vy: -17, life: 0.55, size: 3, grav: 0, drag: 0, pal: BREW_PAL.lluvia }); if (Math.random() < 0.5) emit(X(), 0.15, Z(), { n: 3, speed: 2, life: 0.25, size: 2, grav: 8, drag: 1, pal: BREW_PAL.lluvia, upBias: 1.4 }); }
+  if (F.arena) for (const z of zones) if (z.type === 'rune') for (let k = 0; k < 3; k++) { const a = Math.random() * 6.3, r = 1.5 + Math.random() * 4; emit(z.x + Math.cos(a) * r, 0.3 + Math.random() * 1.6, z.z + Math.sin(a) * r, { n: 2, speed: 0.3, vx: (-Math.cos(a) - Math.sin(a) * 1.6) * r * 1.6, vz: (-Math.sin(a) + Math.cos(a) * 1.6) * r * 1.6, life: 0.5, size: 3, grav: 0, drag: 0.5, pal: BREW_PAL.arena }); }
+  if (cold && Math.random() < dt * 20) { const h = bossFocus(); emit(h.x + (Math.random() - 0.5) * 8, h.y + 2, h.z + 1, { n: 1, speed: 0.4, vy: -2, life: 1.3, size: 3, grav: 0, drag: 0.5, pal: BREW_PAL.hielo, shape: 1 }); }
+  if (fight?.pool && Math.random() < dt * 8) emit(fight.pool.x + X() * 0.25, 0.2, fight.pool.z + X() * 0.25, { n: 1, speed: 0.2, vy: 2, life: 0.7, size: 2, grav: 0, drag: 1, pal: BREW_PAL.oro });
+}
+
+/* ---------- botín del jefe: una poción de dos ---------- */
+function lootBrews() {
+  const all = Object.keys(BREWS), a = rpick(all);
+  return [a, rpick(all.filter(k => k !== a))];
+}
+const brewCard = (id, btn) => `<div class="card"><img src="${brewIcon(id)}" alt=""><div><b>${BREWS[id].name}</b><p>${tinta(BREWS[id].desc)}</p></div>${btn}</div>`;
+function lootScreen() {
+  const full = run.brews.length >= MAX_BREWS;
+  showOverlay(`<div class="alq"><h2>Botín del jefe</h2><p class="sub">${full ? 'Ya llevas 3 pociones. Tira una para tomar otra.' : 'Elige una poción.'}</p>
+    ${run.loot.map(id => brewCard(id, `<button class="big green" data-act="loot" data-id="${id}" ${full ? 'disabled' : ''}>Tomar</button>`)).join('')}
+    ${run.brews.length ? `<p class="sub">Tu bolsa</p><div class="bag">${run.brews.map((id, k) => `<div><img src="${brewIcon(id)}" alt=""><span>${BREWS[id].name}</span>${full ? `<button data-act="dropbrew" data-k="${k}">Tirar</button>` : ''}</div>`).join('')}</div>` : ''}
+    <button class="big" data-act="lootskip">No tomar ninguna</button></div>`);
+}
+function lootAct(act, id, k) {
+  if (!run.loot) return;
+  if (act === 'dropbrew') { run.brews.splice(k, 1); sfx('back'); saveRun(); return lootScreen(); }
+  if (act === 'loot') { if (run.brews.length >= MAX_BREWS || !run.loot.includes(id)) return; run.brews.push(id); sfx('heal'); }
+  run.loot = null; hideOverlay(); updateHud();
+}
+
+/* ---------- libros: encantar y desencantar dados ---------- */
+const PUT = 1, OUT = 5, BURN = 1;                          // volver a poner un libro usado, sacarlo entero, romperlo
+let bookSelected = 0;
+const tomePrice = () => Math.max(1, TOMES[shopTome].p + (diffAt(7) ? 1 : 0) - modOf('discount'));
+const putCost = b => b.used ? PUT : 0;
+const bookSale = b => b.used ? 0 : Math.floor(TOMES[b.id].p / 2);
+// raro: sale en 1 de cada 3 tiendas, y nunca faltan más de 2 seguidas
+function rollTome() {
+  if (rr() < 0.34 || run.dry >= 2) { run.dry = 0; return rpick(Object.keys(TOMES)); }
+  run.dry++; return null;
+}
+function diceScreen() {
+  const B = run.books, b = B[bookSelected] || B[bookSelected = 0], full = B.length >= MAX_BOOKS;
+  const cost = n => n ? coinTag(n) : 'gratis';
+  showOverlay(`<div class="alq"><h2>Tus dados</h2>
+    <div class="dados">${live().map((d, k) => { const id = run.ench[k], o = TOMES[id]; return `<div class="card die"><img src="${enchIcon(id)}" alt=""><div><b>Dado ${k + 1}${o ? ' · ' + o.word : ''}</b><p>${o ? tinta(o.desc) : 'Sin encantar.'}</p></div>${
+      o ? `<div class="two"><button data-act="unench" data-k="${k}" ${full || run.gold < OUT ? 'disabled' : ''}>Sacar libro ${coinTag(OUT)}</button><button class="red" data-act="burn" data-k="${k}" ${run.gold < BURN ? 'disabled' : ''}>Romperlo ${coinTag(BURN)}</button></div>`
+        : b ? `<button class="big green" data-act="ench" data-k="${k}" ${run.gold < putCost(b) ? 'disabled' : ''}>Poner ${TOMES[b.id].word} · ${cost(putCost(b))}</button>` : ''}</div>`; }).join('')}</div>
+    ${B.length ? `<p class="sub">Tus libros</p>${B.map((q, k) => `<div class="card ${q === b ? 'on' : ''}"><img src="${tomeIcon(q.id)}" alt=""><div><b>${TOMES[q.id].name}</b><p>${tinta(TOMES[q.id].desc)}</p></div><div class="two"><button data-act="usebook" data-k="${k}" ${q === b ? 'disabled' : ''}>${q === b ? 'Elegido' : 'Elegir'}</button><button data-act="sellbook" data-k="${k}">Vender +${coinTag(bookSale(q))}</button></div></div>`).join('')}` : ''}
+    <button class="big blue" data-act="close">Volver a la tienda</button></div>`);
+  dicePanel();
+}
+function dicePanel() { $('dicebtn').hidden = !(run && state === 'shop' && (run.books.length || run.ench.some(Boolean))); }
+function enchantAct(act, k) {
+  if (state !== 'shop') return;
+  const b = run.books[act === 'sellbook' ? k : bookSelected], id = run.ench[k];
+  if (act === 'ench') {
+    if (!b || id || k >= N || run.gold < putCost(b)) return;
+    run.gold -= putCost(b); run.ench[k] = b.id; run.books.splice(bookSelected, 1); stat('ench'); sfx('enchant'); buzz(30); merchant.cheer();
+  } else if (act === 'unench') {
+    if (!id || run.gold < OUT || run.books.length >= MAX_BOOKS) return;
+    run.gold -= OUT; run.ench[k] = null; run.books.push({ id, used: true }); sfx('page');
+  } else if (act === 'burn') {
+    if (!id || run.gold < BURN) return;
+    run.gold -= BURN; run.ench[k] = null; sfx('glass');
+  } else { if (!b) return; run.gold += bookSale(b); run.books.splice(k, 1); sfx(b.used ? 'back' : 'coin'); }
+  updateHud(); renderTags(); diceScreen();
 }
 function endStats() {
   return `<div class="endstats">
@@ -2690,6 +2996,14 @@ document.addEventListener('click', i => {
         run.fams.push(n.id), afterFams(), famTrigger(n.id, '¡Tuya!'), ITEM[n.id].f === 4 && stat('legend'), sfx('buy'), closeBox();
         break;
       }
+    case 'buytome':
+      if (!shopTome || run.gold < tomePrice() || run.books.length >= MAX_BOOKS) break;
+      run.gold -= tomePrice(); run.books.push({ id: shopTome, used: false }); setTome(null); selectShop(null); renderTags(); sfx('buy'); merchant.cheer(); bookSelected = run.books.length - 1; diceScreen();
+      break;
+    case 'dice': bookSelected = 0; diceScreen(); sfx('page'); break;
+    case 'usebook': bookSelected = +e.dataset.k; diceScreen(); sfx('page'); break;
+    case 'ench': case 'unench': case 'burn': case 'sellbook': enchantAct(e.dataset.act, +e.dataset.k); break;
+    case 'loot': case 'lootskip': case 'dropbrew': lootAct(e.dataset.act, e.dataset.id, +e.dataset.k); break;
     case 'skipbox':
       closeBox();
       break;
@@ -2972,12 +3286,14 @@ canvas.addEventListener('pointerdown', i => {
   }
   let e = null,
     t = Math.max(70, innerHeight * 0.13);
-  if (state === 'play') for (let n of dice) {
+  if (state === 'play' && !flasks.some(f => f.state === 'fly')) for (let n of dice) {
     if (n.state !== 'idle') continue;
     let s = screenOf(n.mesh.position),
       a = Math.hypot(s.x - i.clientX, s.y - i.clientY);
     a < t && (t = a, e = n);
   }
+  const fl = flaskAt(i.clientX, i.clientY, t);
+  if (fl) e = fl;
   if (!e) {
     let n = run && relicAt(i.clientX, i.clientY);
     if (n) {
@@ -2997,6 +3313,7 @@ canvas.addEventListener('pointermove', e => {
   samples.push({ t: performance.now(), x: e.clientX, y: e.clientY });
   if (samples.length > 160) samples.shift();
   if (pointerOnPlane(e.clientX, e.clientY)) held.mesh.position.copy(hit).add(grabOff);
+  if (held.brew) return void showAim(aimAt(e.clientX, e.clientY));
   held.charged = Math.abs(curlOf(performance.now(), 0)) > 4.5;
 });
 // giro acumulado del dedo alrededor de su centro (para la curva)
@@ -3024,11 +3341,12 @@ function release(e) {
   const moved = (samples[0].y - b.y) / innerHeight;
   const curl = curlOf(now, 120);   // sin el tirón final
   d.charged = false;
+  if (d.brew) return releaseFlask(d, e, sx, sy);
   if (sy > 0.6 || moved > 0.12) launch(d, sx, Math.max(sy, 0.6), curl);
   else d.state = 'idle';     // vuelve a la mano
 }
 $('all').addEventListener('click', () => {
-  if (halted || overlayOpen || held) return;
+  if (halted || overlayOpen || held || flasks.some(f => f.state === 'fly')) return;
   state === 'play' && dice.filter(i => i.state === 'idle').forEach((i, e) => gameDelay(() => {
     i.state === 'idle' && launch(i, (Math.random() - 0.5) * 1.2 - (i.i - 1) * 0.25, 1.1 + Math.random() * 1.5);
   }, e * 140));
@@ -3136,7 +3454,9 @@ function frame(now) {
       continue;
     }
     let inHand = d.state === 'idle' || d.state === 'held';
-    if (d.mesh.material = inHand ? handMat : dieMat, d.mesh.renderOrder = inHand ? 10 : 0, d.state === 'idle') slotPos(d.i, slot), slot.y += Math.sin(t * 2.2 + d.i * 2) * 0.12, d.mesh.position.lerp(slot, 1 - Math.exp(-dt * 10)), axis.set(Math.sin(d.i + 1), 1, Math.cos(d.i)).normalize(), d.mesh.quaternion.premultiply(qSpin.setFromAxisAngle(axis, dt * 0.8));else if (d.state === 'held') {
+    const en = enchOf(d), look = en && enchLook(en);
+    if (en && Math.random() < dt * 5) { const q = d.mesh.position; emit(q.x, q.y, q.z, { n: 2, speed: 0.7, vy: en === 'escarcha' ? -0.8 : 1.4, life: 0.7, size: 2, grav: 0, drag: 1.5, pal: ENCH_PAL[en], spread: R * 1.8 }); }
+    if (d.mesh.material = look ? (inHand ? look.hand : look.mat) : inHand ? handMat : dieMat, d.mesh.renderOrder = inHand ? 10 : 0, d.state === 'idle') slotPos(d.i, slot), slot.y += Math.sin(t * 2.2 + d.i * 2) * 0.12, d.mesh.position.lerp(slot, 1 - Math.exp(-dt * 10)), axis.set(Math.sin(d.i + 1), 1, Math.cos(d.i)).normalize(), d.mesh.quaternion.premultiply(qSpin.setFromAxisAngle(axis, dt * 0.8));else if (d.state === 'held') {
       axis.set(1, 0.4, 0).normalize(), d.mesh.quaternion.premultiply(qSpin.setFromAxisAngle(axis, dt * (d.charged ? 12 : 2.5)));
       let a = t * 9,
         m = d.mesh.position;
@@ -3163,7 +3483,7 @@ function frame(now) {
         drag: 3,
         spread: R * 1.1,
         pal: d.curveT > 0 ? PAL.fel : PAL.shadow.concat(PAL.arcane)
-      }), b.position.y < -3 && (b.position.set(0, 6, -3), b.velocity.set(0, 0, 0), b.wakeUp()), d.state === 'rolling' && trapOn('foso') && b.position.y < 2.2 && zoneAt('pit', b.position.x, b.position.z)) {
+      }), b.position.y < -3 && (b.position.set(0, 6, -3), b.velocity.set(0, 0, 0), b.wakeUp()), d.state === 'rolling' && trapOn('foso') && !ghost(d) && b.position.y < 2.2 && zoneAt('pit', b.position.x, b.position.z)) {
         swallow(d);
         continue;
       }
@@ -3194,6 +3514,7 @@ function frame(now) {
     }
   }
   for (let z of zones) z.type === 'rune' && (z.mesh.rotation.z = t * 0.4, z.mesh.scale.setScalar(1 + Math.sin(t * 3) * 0.04));
+  updateFlasks(dt, t);
   let A = bossAnim;
   A.flash = Math.max(0, A.flash - dt), A.shake = Math.max(0, A.shake - dt * 1.5), A.lunge = Math.max(0, A.lunge - dt * 1.4), A.rise = Math.max(0, A.rise - dt * 0.9), A.dying > 0 && (A.dying = Math.min(1, A.dying + dt * 0.55));
   A.pain = Math.max(0, A.pain - dt * 2.4); A.roar = Math.max(0, A.roar - dt * 1.1);
@@ -3340,6 +3661,8 @@ function openPause(view = 'pause') {
   } else if (view === 'guide') {
     pauseSheet.innerHTML = `<h2>Cómo jugar</h2><div class="manual"><p>Desliza cada dado hacia arriba o pulsa Lanzar para tirar todos. Gira el dedo en círculos antes de soltar para dar efecto.</p>
   <p>${tinta('Usa las runas para multiplicar el daño. Un 1 es una pifia. Un par da x1.5, un trío x3 y una escalera suma 15.')}</p>
+  <p>Cada jefe suelta una poción. Arrástrala desde el lado de tus dados y suéltala sobre la mesa antes de lanzar: importa dónde cae. Solo una por tirada.</p>
+  <p>Los libros raros de la tienda encantan un dado. Sacar el libro cuesta más que romper el encantamiento, y un libro ya usado no se puede vender.</p>
   <p>Si agotas las tiradas, el jefe te quita un corazón. Toca las reliquias del estante para consultar sus efectos.</p>
   ${!inShop() ? fight.traps.map(t => '<p><b>' + TRAPS[t].name + (trapOn(t) ? '' : ' (inactiva)') + '</b> ' + tinta(TRAPS[t].desc) + '</p>').join('') : '<p>Selecciona un objeto para inspeccionarlo. La campana renueva las ofertas.</p>'}
   <p class="keyhelp">P o Esc para pausar · M para sonido · F para pantalla completa · Espacio para lanzar</p></div>${back}`;
@@ -3498,5 +3821,5 @@ if (!__PROD__) window.__game = {   // panel de pruebas: no existe en la versión
   slotScreen: i => screenOf(dice[i].mesh.position), shelf: () => shelfBox, shopSlots, shopTap, itemScreen: k => camOf(itemPos(shopSlots[k]), shopCam), potionScreen: () => camOf(itemPos(potionSlot), shopCam), startFight, openShop, rebuildFams, setHp: v => { fight.hp = v; updateHud(); },
   fightBoss: (id, f) => { run.floor = f; run.order[f - 1] = id; run.nextTraps = null; leaveShop(); hideOverlay(); startFight(); },
   give: id => { run.fams.push(id); afterFams(); }, get prof() { return prof; }, chestScreen: () => camOf(itemPos(chestSlot), shopCam),
-  hand: spinHand, icon: relicIcon, relicIds: RELIC_IDS, boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, mod: modOf, audio: audioInfo, tune, celebrate, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
+  hand: spinHand, icon: relicIcon, relicIds: RELIC_IDS, boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, BREWS, TOMES, flasks, flaskScreen: k => screenOf(flasks[k].mesh.position), tableScreen: (x, z) => screenOf(new THREE.Vector3(x, 0, z)), setTome: id => { setTome(id); renderTags(); }, tomeScreen: () => camOf(itemPos(tomeSlot), shopCam), diceScreen: () => diceScreen(), iconOf: (kind, id, S = 96) => iconOf((kind === 'flask' ? buildFlask : buildTome)(id).group, S, [0.15, 0.3, 0], 0.55), hud: updateHud, mod: modOf, audio: audioInfo, tune, celebrate, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
 };

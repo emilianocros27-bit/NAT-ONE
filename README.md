@@ -27,6 +27,8 @@ npm test          # 74 jefes, guardado, reto del día, finales, 6 tamaños de pa
 | `src/foes.js`, `src/foes2.js` | esculturas de los 24 jefes clásicos y de los 50 nuevos |
 | `src/roster.js` | datos de los 50 jefes nuevos: pisos, trampas, voz, cueva e historia |
 | `src/models.js` | modelos 3D y texturas, todo generado por código |
+| `src/alchemy.js` | pociones y libros de encantamiento: textos, precios, modelos y piel de los dados encantados |
+| `src/merchant.js` | modelo del mercader |
 | `src/gear.js` | equipo animado de los jefes clásicos |
 | `src/logo.js` | el dado y el nombre del logo |
 | `src/audio.js` | música por capas, efectos y voces, todo sintetizado |

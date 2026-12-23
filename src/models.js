@@ -215,47 +215,6 @@ export function buildStand(type) {
   return { group: g, itemY, spin };
 }
 
-// el mercader encapuchado, con las manos sobre el borde de su mesa
-export function buildMerchant(z0, rim) {
-  const root = new THREE.Group(), head = new THREE.Group();
-  const cloak = M({ map: noise('#3a2a20', '#2a1c14', '#4a3a2a') });
-  const skin = M({ map: noise('#8a9a7a', '#7a8a6a', '#9aaa8a', 8) });
-  add(root, B(5.4, 5, 2.4), cloak, 0, -0.3, z0 - 2.2);
-  add(root, Cy(2.3, 2.8, 0.9, 6), cloak, 0, 2.5, z0 - 2.1);
-  head.position.set(0, 3.9, z0 - 1.9);
-  root.add(head);
-  add(head, S(1.8, 6, 5), cloak, 0, 0, -0.2).scale.set(1, 1.2, 1);
-  add(head, C(0.8, 1.6, 4), cloak, 0, 1.9, -0.8, -0.6, 0, 0);
-  add(head, B(1.9, 1.8, 0.4), M({ color: '#0a0810' }), 0, -0.15, 1.4);
-  add(head, Tor(1.1, 0.28, 4, 8), cloak, 0, -0.15, 1.45);
-  const eye = M({ color: '#ffd23f', emissive: '#ffb020', emissiveIntensity: 1.2 });
-  for (const sx of [-1, 1]) add(head, B(0.34, 0.14, 0.1), eye, sx * 0.42, 0.1, 1.66, 0, 0, sx * -0.15);
-  add(head, C(0.17, 0.7, 4), skin, 0, -0.35, 1.8, Math.PI / 2 + 0.5, 0, 0);
-  add(head, C(0.55, 1.6, 5), M({ map: noise('#b8b4c0', '#98949f', '#d8d4e0', 8) }), 0, -1.6, 1.4, Math.PI, 0, 0);
-  const hands = [-1, 1].map(sx => {
-    const kit = sculptor(), h = carveHand(kit, skin, M({ color: '#2a2018' }), { bony: true }); kit.flush();
-    h.scale.set(-sx, 1, 1);
-    h.position.set(sx * 3.3, rim + 0.27, z0 - 0.55);
-    root.add(h);
-    return h;
-  });
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), mid = new THREE.Vector3();
-  [-1, 1].forEach((sx, k) => {
-    a.set(sx * 2.5, 2.4, z0 - 2.1);
-    b.copy(hands[k].position).add(new THREE.Vector3(0, 0.15, -0.6));
-    const e = a.clone().add(b).multiplyScalar(0.5).add(new THREE.Vector3(sx * 1.1, 0.6, -0.6));
-    for (const [p, q, w] of [[a, e, 0.95], [e, b, 0.8]]) {
-      const seg = add(root, B(1, 1, 1), cloak);
-      seg.position.copy(mid.copy(p).add(q).multiplyScalar(0.5));
-      seg.lookAt(q);
-      seg.scale.set(w, w, p.distanceTo(q) + w * 0.4);
-    }
-  });
-  const coin = M({ color: '#e0b030' });
-  for (let k = 0; k < 7; k++) add(root, Cy(0.22, 0.22, 0.07, 8), coin, -3.6 + Math.sin(k) * 0.15, 0.04 + k * 0.075, z0 + 0.9 + Math.cos(k * 2) * 0.1);
-  return { root, head };
-}
-
 // óbolo del abismo: la moneda del juego
 export function buildCoin() {
   const g = new THREE.Group();

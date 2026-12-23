@@ -199,7 +199,7 @@ export const ITEMS = [
   { id: 'cupon', f: 2, r: 3, p: 6, s: 'mesa', k: ['carta', '#e0c890', '#c0302a', '%'], name: 'Cupón arrugado', desc: 'Todo en la tienda cuesta 1 óbolo menos.', mods: { discount: 1 } },
   { id: 'maneki', f: 2, r: 2, p: 5, s: 'altar', k: ['gato', '#f4efe6', '#e03030'], name: 'Gato de la fortuna', desc: 'Al empezar cada jefe, +1 óbolo por cada reliquia que tengas.',
     onFight: R => R.gold(R.run.fams.length) },
-  { id: 'matraz', f: 2, r: 2, p: 5, s: 'cristal', k: ['frasco', '#40e080', '#e0e0e0'], name: 'Matraz del alquimista', desc: 'Las pociones curan 2 corazones.', mods: { potionHeal: 2 } },
+  { id: 'matraz', f: 2, r: 2, p: 5, s: 'cristal', k: ['frasco', '#40e080', '#e0e0e0'], name: 'Matraz del alquimista', desc: 'Los elixires curan 2 corazones.', mods: { potionHeal: 2 } },
   { id: 'caja_musica', f: 2, r: 3, p: 6, s: 'mesa', k: ['caja', '#a04a6a', '#e0b030'], name: 'Caja de música', desc: 'Las cajas del mercader te dejan elegir entre 4 reliquias.', mods: { boxN: 1 } },
   { id: 'llave_maestra', f: 2, r: 2, p: 5, s: 'mesa', k: ['llave', '#e0b030'], name: 'Llave maestra', desc: 'Las cajas del mercader cuestan 2 óbolos menos.', mods: { boxDisc: 2 } },
   { id: 'luna_llena', f: 2, r: 3, p: 6, s: 'cristal', k: ['luna', '#e8e8ff', '#a0a0c0'], name: 'Luna llena', desc: 'x1.5 mientras el jefe tenga más de la mitad de vida.',
