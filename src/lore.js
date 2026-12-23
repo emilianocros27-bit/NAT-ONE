@@ -70,6 +70,6 @@ export const COACH = {
   runa: 'Si un dado termina sobre una <b>runa morada</b>, su daño vale doble.',
   frasco: 'Arrastra la <b>poción</b> a la mesa y suéltala. Importa dónde cae.',
   combo: 'Dos iguales: <b>x1.5</b>. Tres iguales: <b>x3</b>. Tres seguidos: <b>+15</b>.',
-  tiradas: 'Tienes 3 tiradas. Si se acaban, el jefe ataca y pierdes <b>1 corazón</b>.',
+  tiradas: 'Si se acaban tus tiradas, el rival ataca y pierdes <b>1 corazón</b>.',
   estante: 'Toca una reliquia colgada para leer qué hace.'
 };

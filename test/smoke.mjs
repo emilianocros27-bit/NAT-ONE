@@ -1,7 +1,7 @@
 // Prueba de humo: node test/smoke.mjs [parte]   (sin parte corre todas a la vez)
 import { createRequire } from 'module'; import { spawn } from 'child_process'; import { mkdirSync } from 'fs'; import { fileURLToPath } from 'url'; import { dirname, join } from 'path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const part = process.argv[2], PARTS = [...Array.from({ length: 10 }, (_, k) => 'jefes' + k), 'guardado', 'reto', 'finales', 'pantallas', 'sonido', 'pociones', 'libros', 'alforja'];
+const part = process.argv[2], PARTS = [...Array.from({ length: 10 }, (_, k) => 'jefes' + k), 'guardado', 'reto', 'finales', 'pantallas', 'sonido', 'pociones', 'libros', 'alforja', 'pisos', 'maldiciones'];
 if (!part) {
   let bad = 0;
   const run = p => new Promise(r => spawn(process.execPath, [fileURLToPath(import.meta.url), p], { stdio: 'inherit' }).on('exit', c => { bad += c ? 1 : 0; r(); }));
@@ -44,10 +44,10 @@ if (part === 'guardado') {
   const a = await snap(p); await p.close(); p = await open(0, 0, ctx); await shot(p, 'continuar'); await act(p, 'm-resume'); await p.waitForTimeout(400);
   ok(a === await snap(p), 'la pelea retomada no coincide: ' + a + ' / ' + await snap(p));
   await p.evaluate(() => __game.setHp(1)); await roll(p); await p.waitForFunction(() => __game.state === 'shop', null, { timeout: 25000 });
-  const shop = q => q.evaluate(() => JSON.stringify([__game.state, __game.run.gold, __game.run.nextTraps, __game.shopSlots.map(s => [s.id, !!s.sold])]));
+  const shop = q => q.evaluate(() => JSON.stringify([__game.state, __game.run.gold, __game.run.foes, __game.shopSlots.map(s => [s.id, !!s.sold])]));
   const s = await shop(p); await shot(p, 'tienda'); await p.close(); p = await open(0, 0, ctx); await act(p, 'm-resume'); await p.waitForTimeout(400);
   ok(s === await shop(p), 'la tienda retomada no coincide: ' + s + ' / ' + await shop(p));
-  await act(p, 'next'); await p.waitForFunction(() => __game.state === 'play');
+  await act(p, 'next'); await act(p, 'fight'); await p.waitForFunction(() => __game.state === 'play');
   await p.evaluate(() => { __game.run.hearts = 1; __game.fight.tiradas = 1; __game.setHp(9999); }); await roll(p);
   await p.waitForFunction(() => __game.state === 'end', null, { timeout: 25000 }); ok(!await p.evaluate(() => __game.load()), 'quedó guardada una partida terminada');
   await p.waitForTimeout(900); await shot(p, 'derrota');
@@ -89,7 +89,7 @@ if (part === 'alforja') {
   await p.evaluate(() => { __game.fight.stars = []; __game.setHp(1); }); await roll(p); await p.waitForFunction(() => __game.state === 'shop', null, { timeout: 25000 });
   await again('tienda con botín'); ok(await p.evaluate(() => __game.run.loot.length === 2 && !!document.querySelector('[data-act=loot]')), 'el botín no volvió a salir');
   await act(p, 'lootskip'); ok(!await p.evaluate(() => __game.run.loot), 'no se pudo dejar el botín');
-  await act(p, 'next'); await p.waitForFunction(() => __game.state === 'play');
+  await act(p, 'next'); await act(p, 'fight'); await p.waitForFunction(() => __game.state === 'play');
   await p.waitForTimeout(500); const old = await p.evaluate(() => { const s = JSON.parse(localStorage['nat-one-partida-v1']); for (const k of ['brews', 'ench', 'books', 'dry', 'loot']) delete s.run[k]; for (const k of ['fx', 'stars', 'pool', 'frozen']) delete s.fight[k]; return JSON.stringify(s); });
   await p.close(); p = await open(0, 0, ctx); await p.evaluate(v => { localStorage['nat-one-partida-v1'] = v; }, old); await p.close();
   p = await open(0, 0, ctx); await act(p, 'm-resume'); await p.waitForTimeout(400); await roll(p); await p.waitForFunction(() => __game.fight.throws >= 1 && __game.state !== 'resolve' || __game.state === 'shop', null, { timeout: 25000 }).catch(() => errs.push('una partida guardada vieja no se puede jugar'));
@@ -99,6 +99,36 @@ if (part === 'alforja') {
     await shot(q, `alforja-${w}`); const F = await q.evaluate(() => [0, 1, 2].map(k => __game.flaskScreen(k)));
     ok(F.every(f => f.x > 12 && f.x < w - 12 && f.y > 0 && f.y < h - 12), `frascos fuera de la pantalla ${w}: ` + JSON.stringify(F)); await q.close();
   }
+}
+if (part === 'pisos') {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  let p = await open(0, 0, ctx); await start(p);
+  const S = () => p.evaluate(() => { const g = __game, r = g.run; return { st: g.state, f: r.floor, k: r.step, g: r.gold, h: r.hearts, rage: r.rage, foes: JSON.stringify(r.foes), tir: g.fight?.tiradas, brews: r.brews.length, books: r.books.length }; });
+  const win = async to => { for (let n = 0; n < 8 && await p.evaluate(() => __game.state === 'play'); n++) { await p.evaluate(() => { __game.fight.traps = []; __game.fight.curse = null; __game.run.hearts = 3; __game.setHp(1); }); await roll(p); await p.waitForTimeout(400); await p.waitForFunction(() => ['shop', 'path', 'end'].includes(__game.state) || __game.state === 'play' && __game.dice.slice(0, 3).every(d => d.state === 'idle'), null, { timeout: 25000 }).catch(async () => errs.push('atorado: ' + await p.evaluate(() => JSON.stringify([__game.state, __game.fight.hp, __game.fight.k, __game.fight.fx, __game.dice.map(d => d.state)])))); } const st = await p.evaluate(() => __game.state); ok(st === to, `esperaba ${to} y hay ${st}`); };
+  await p.evaluate(() => { __game.prof.opt.speed = 3; document.querySelector('[data-act=preview]')?.click(); }); await p.waitForTimeout(200); await act(p, 'pick'); await p.waitForTimeout(400);
+  let s = await S(); ok(s.st === 'path' && s.f === 1 && s.k === 0, 'tras el regalo: ' + JSON.stringify(s)); await shot(p, 'piso-1');
+  await p.close(); p = await open(0, 0, ctx); await act(p, 'm-resume'); await p.waitForTimeout(400); let q = await S(); ok(q.st === 'path' && q.foes === s.foes, 'el piso no se retomó igual');
+  await p.evaluate(() => { __game.prof.opt.speed = 3; }); await act(p, 'fight'); await p.waitForTimeout(1500); await shot(p, 'guardia'); ok((await S()).tir >= 2, 'tiradas de la Guardia');
+  let g0 = (await S()).g; await win('path'); s = await S(); ok(s.k === 1, 'no pasó al Campeón'); await p.waitForTimeout(300); await shot(p, 'piso-2');
+  await act(p, 'fight'); await p.waitForTimeout(1500); await shot(p, 'campeon'); ok(await p.evaluate(() => !!__game.fight.curse), 'Campeón sin maldición');
+  await win('shop'); await p.waitForTimeout(300); await shot(p, 'tienda-campeon'); ok(!await p.evaluate(() => __game.run.loot), 'el Campeón dio botín');
+  await act(p, 'next'); await act(p, 'next'); s = await S(); ok(s.st === 'path' && s.k === 2, 'no llegó al Jefe'); await act(p, 'fight'); await p.waitForTimeout(1500); s = await S(); await shot(p, 'jefe'); ok(s.tir >= 5, 'el Jefe da ' + s.tir + ' tiradas');
+  await win('shop'); ok(await p.evaluate(() => !!__game.run.loot), 'el Jefe no dio botín'); await act(p, 'lootskip'); await act(p, 'next'); s = await S(); ok(s.f === 2 && s.k === 0, 'no pasó de piso ' + JSON.stringify(s));
+  // saltar a los dos: premio, y el jefe crece
+  for (const [k, prize] of [[0, ['pocion', 'oro']], [1, ['libro', 'eco']]]) { await p.evaluate(([k, z]) => { if (!k) __game.run.brews = []; __game.run.foes.list[k].prize = z; __game.path(); }, [k, prize]); if (k) await shot(p, 'piso-salto'); await act(p, 'skip'); }
+  s = await S(); ok(s.k === 2 && s.brews === 1 && s.books === 1 && Math.abs(s.rage - 0.55) < 1e-9, 'saltar: ' + JSON.stringify(s)); await shot(p, 'piso-ira');
+  await act(p, 'fight'); ok(await p.evaluate(() => __game.fight.maxHp === Math.round(__game.TIERS[2].hp[1] * 1.55 * (__game.fight.B.hp || 1))), 'el jefe no creció con los saltos'); await win('shop'); ok(!(await S()).rage, 'la vida extra pasó al piso siguiente');
+}
+if (part === 'maldiciones') {
+  // cada maldición en una tirada real
+  const p = await open(); await start(p); await p.evaluate(() => { __game.prof.opt.speed = 3; });
+  for (const c of await p.evaluate(() => Object.keys(__game.CURSES))) {
+    const r0 = await p.evaluate(c => { const g = __game; g.run.fams = ['cuervo']; g.run.gold = 5; g.run.hearts = 3; g.run.brews = ['oro']; g.run.ench = ['escarcha', null, null, null]; g.fightBoss('goblin', 3, 1, c, []); g.fight.maxHp = 4000; g.setHp(3000); return { tir: g.fight.tiradas, mute: g.fight.mute }; }, c);
+    ok(c !== 'prisa' || r0.tir === 2, 'prisa: ' + r0.tir); ok(c !== 'silencio' || r0.mute === 'cuervo', 'silencio no calló nada');
+    await roll(p); await p.waitForFunction(() => __game.state === 'play' && __game.fight.throws === 1, null, { timeout: 25000 }).catch(() => errs.push(c + ': la tirada no terminó'));
+    const r = await p.evaluate(() => ({ g: __game.run.gold, hp: __game.fight.hp })); ok(c !== 'peaje' || r.g === 4, 'peaje: ' + r.g); ok(c !== 'costra' || r.hp > 3000 - 200 + 100, 'costra: ' + r.hp);
+  }
+  for (const [w, h] of [[360, 640], [844, 390], [1280, 720]]) { const z = await open(w, h); await start(z); await z.evaluate(() => { __game.run.floor = 5; __game.run.step = 1; __game.run.rage = .2; __game.path(); }); await z.waitForTimeout(400); await shot(z, 'piso-' + w); const o = await over(z); ok(!o.length, `se sale en ${w}: ` + o); await z.close(); }
 }
 if (part === 'libros') {
   const p = await open(); await start(p);

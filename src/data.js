@@ -118,7 +118,27 @@ export const BOSSES = [
   { id: 'demonio',    name: 'Diablo de Lava',      final: 1, traps: ['lava', 'bombas'] }
 ];
 export const FLOORS = 8;
-export const FLOOR_HP = [40, 85, 140, 210, 300, 400, 520, 680];
+// cada piso son 3 peleas: Guardia, Campeón y Jefe
+export const TIERS = [
+  { name: 'Guardia', size: 0.7,  tir: 3, gold: 1, rage: 0.2,  hp: [45, 75, 120, 185, 280, 400, 560, 780] },
+  { name: 'Campeón', size: 0.85, tir: 3, gold: 2, rage: 0.35, hp: [60, 105, 170, 260, 390, 565, 800, 1130] },
+  { name: 'Jefe',    size: 1,    tir: 5, gold: 4, rage: 0,    hp: [110, 190, 300, 470, 710, 1040, 1500, 2200] }
+];
+// maldiciones: cambian una regla durante una sola pelea
+export const CURSES = {
+  prisa:      { name: 'Prisa',      desc: 'Tienes 1 tirada menos por ronda.' },
+  pares:      { name: 'Mal de pares', desc: 'Los dados con número par hacen la mitad.' },
+  nones:      { name: 'Mal de nones', desc: 'Los dados con número impar hacen la mitad.' },
+  desprecio:  { name: 'Desprecio',  desc: 'Los dados que sacan menos de 6 no cuentan.' },
+  discordia:  { name: 'Discordia',  desc: 'Los combos no cuentan.' },
+  eclipse:    { name: 'Eclipse',    desc: 'Las runas no hacen nada.' },
+  coraza:     { name: 'Coraza',     desc: 'Tu primera tirada de la pelea hace la mitad.' },
+  peaje:      { name: 'Peaje',      desc: 'Cada tirada te cuesta 1 óbolo, si tienes.' },
+  costra:     { name: 'Costra',     desc: 'Recupera 5% de vida después de cada tirada.' },
+  silencio:   { name: 'Silencio',   desc: 'Una de tus reliquias no funciona.' },
+  sed:        { name: 'Sed',        desc: 'No puedes usar pociones.' },
+  antimagia:  { name: 'Antimagia',  desc: 'Tus dados encantados pierden su encanto.' }
+};
 
 /* ---------------- dificultades (los efectos se suman) ---------------- */
 export const DIFFS = [

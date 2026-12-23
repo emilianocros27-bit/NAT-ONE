@@ -10,7 +10,7 @@ Roguelike de dados 3D en pixel art. Lanzas tres d20 sobre una mesa, esquivas las
 npm install
 npm run build     # genera index.html
 npm run dev       # lo regenera al guardar
-npm test          # 74 jefes, guardado, reto del día, finales, 6 tamaños de pantalla y sonido
+npm test          # 74 jefes, guardado, reto del día, finales, pantallas, sonido, pociones, libros, pisos y maldiciones
 ```
 
 `npm test` necesita Playwright con Chromium.
@@ -18,7 +18,7 @@ npm test          # 74 jefes, guardado, reto del día, finales, 6 tamaños de pa
 | Archivo | Qué contiene |
 |---|---|
 | `src/game.js` | reglas, física, cámara, HUD, menús, guardado |
-| `src/data.js` | jefes, trampas, dificultades, aspectos de dados |
+| `src/data.js` | jefes, trampas, vida y pago de cada pelea, maldiciones, dificultades, aspectos de dados |
 | `src/items.js` | las 150 reliquias y sus efectos |
 | `src/lore.js` | historias de los jefes, logros y consejos |
 | `src/caves.js` | paleta y paisaje de la cueva de cada jefe |

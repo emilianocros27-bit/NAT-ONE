@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { tinta, oro, inkOf } from './ink.js';
 import { arenaTile, arenaModel } from './arena.js';
-import { BOSSES, TRAPS, FLOORS, FLOOR_HP, DIFFS, SKINS, tileArt, pixelArt } from './data.js';
+import { BOSSES, TRAPS, FLOORS, TIERS, CURSES, DIFFS, SKINS, tileArt, pixelArt } from './data.js';
 import { ITEMS, ITEM } from './items.js';
 import { buildBoss, buildStand, buildCoin, buildHeart, buildPotion, buildBell, buildChest, buildHazard, abyssRoster, tex } from './models.js';
 import { buildRelic, buildCandle, RELIC_IDS } from './relics.js';
@@ -726,6 +726,7 @@ function applyVolume() { const o = opt(); setVolumes(o.mute ? 0 : o.mus / 100, o
 function tune() {
   if (state === 'title') { playTheme('title', 1); setTension(0); return; }
   if (inShop()) { playTheme('shop', 1); setTension(0); return; }
+  if (state === 'path') { setTension(0); return; }
   if (!fight || !run) return;
   if (state === 'end' || state === 'dying') { setTension(0); setIntensity(0); return; }
   setTension(run.hearts === 1 ? 2 : fight.hurt ? 1 : 0);           // herido, o con el último corazón
@@ -913,7 +914,8 @@ function enchLook(id) {
   return enchLooks[id];
 }
 function fogLook(l) { for (const m of [l.mat, l.hand]) { m.map = m.emissiveMap = fogOn ? l.fog : l.tex; m.needsUpdate = true; } }
-const enchOf = d => run && state !== 'title' && run.ench[d.i] || null;
+const cursed = k => !!(run && fight && fight.curse === k && !inShop() && state !== 'title');
+const enchOf = d => run && state !== 'title' && !cursed('antimagia') && run.ench[d.i] || null;
 const ghost = d => enchOf(d) === 'espectro';
 const ENCH_PAL = Object.fromEntries(Object.entries(TOMES).map(([k, o]) => [k, [C(o.color), C(DIE_SKIN[k].bg), C(0xffffff)]]));
 function setFogDice(on) {
@@ -1442,7 +1444,7 @@ function updateShelf(dt, t) {
 }
 
 /* ---------- estado de la partida ---------- */
-const MAX_FAM = 5, TIRADAS = 3;
+const MAX_FAM = 5;
 const SPEEDS = [0.75, 1, 1.6, 2.4];
 const wait = ms => sleep(ms / SPEEDS[opt().speed]);
 let run, fight, state = 'title', overlayOpen = false, cur = null, fightSeq = 0;
@@ -1456,7 +1458,7 @@ function famList() {
     const t = it.copy === 'right' ? run.fams[k + 1] : run.fams[0];
     if (!t || ITEM[t].copy) return null;
     return { id, eff: t, key: id + '>' + t };
-  }).filter(Boolean);
+  }).filter(f => f && !(f.id === fight?.mute && cursed('silencio')));
 }
 const MAXMODS = ['runeMult', 'runeSize', 'interestCap', 'potionHeal', 'runeReach'];
 function modOf(k) {
@@ -1479,7 +1481,7 @@ function hook(name, call) {
   }
   cur = null;
 }
-const tirMax = () => TIRADAS + modOf('tir');
+const tirMax = () => Math.max(1, TIERS[fight ? fight.k : 2].tir + modOf('tir') - (cursed('prisa') ? 1 : 0));
 const diffAt = n => run && run.diff >= n;
 function refreshMaxHearts() {
   run.maxHearts = clamp(3 + modOf('hearts') - (diffAt(5) ? 1 : 0), 1, 7);
@@ -1516,20 +1518,22 @@ function dailyOrder(day) {
 }
 function newRun(diff = 1, daily = null) {
   run = { floor: 1, diff, hearts: 3, maxHearts: 3, gold: 4, fams: [], ist: {}, order: [], brews: [], ench: [null, null, null, null], books: [], dry: 0, loot: null,
-    throwsTotal: 0, dealt: 0, kills: 0, lost: 0, best: 0, endless: false, daily, rng: 0, t0: Date.now() };
+    step: 0, rage: 0, met: [], foes: null,
+    throwsTotal: 0, dealt: 0, kills: 0, minis: 0, lost: 0, best: 0, endless: false, daily, rng: 0, t0: Date.now() };
   if (daily) seedRun(daily);
   run.order = genOrder();
   run.brews = [rpick(['lluvia', 'veneno', 'estrella'])];
   refreshMaxHearts();
   run.hearts = run.maxHearts;
+  fight = null;
   rebuildFams();
   setDiceCount();
   stat('runs');
 }
 const bossOf = f => BOSSES.find(b => b.id === run.order[f - 1]);
-function floorHp(f, B) {
-  const base = f <= FLOORS ? FLOOR_HP[f - 1] : FLOOR_HP[FLOORS - 1] * 1.6 ** (f - FLOORS);
-  return Math.round(base * (B.hp || 1) * (diffAt(2) ? 1.2 : 1) * (diffAt(6) ? 1.35 : 1));
+function floorHp(f, B, k = 2) {
+  const H = TIERS[k].hp, base = f <= FLOORS ? H[f - 1] : H[FLOORS - 1] * 1.6 ** (f - FLOORS);
+  return Math.round(base * (k === 2 ? 1 + run.rage : 1) * (B.hp || 1) * (diffAt(2) ? 1.2 : 1) * (diffAt(6) ? 1.35 : 1));
 }
 function trapsFor(f, B) {
   const t = B.traps.slice();
@@ -1539,6 +1543,28 @@ function trapsFor(f, B) {
   while (extra-- > 0 && pool.length) t.push(pool.splice((rr() * pool.length) | 0, 1)[0]);
   return t;
 }
+// los tres rivales de un piso se sortean juntos, para poder verlos antes de decidir
+function foesFor(f) {
+  if (run.foes?.f === f) return run.foes.list;
+  while (f > run.order.length) run.order.push(rpick(BOSSES).id);
+  const boss = bossOf(f), here = new Set([...run.order, ...run.met]);
+  const mini = () => {
+    let pool = BOSSES.filter(b => !b.final && !here.has(b.id) && (f > FLOORS || b.piso[0] <= f + 1 && f - 1 <= b.piso[1]));
+    if (!pool.length) pool = BOSSES.filter(b => !b.final && b.id !== boss.id);
+    const b = rpick(pool); here.add(b.id); run.met.push(b.id); return b;
+  };
+  const g = mini(), c = mini(), curse = rpick(Object.keys(CURSES).filter(curseFits));
+  const late = f >= 5 && !boss.final ? rpick(Object.keys(CURSES).filter(k => k !== curse && k !== 'prisa' && curseFits(k))) : null;
+  run.foes = { f, list: [
+    { id: g.id, traps: f < 3 && !diffAt(4) ? [] : g.traps.slice(0, 1), curse: null, prize: rr() < 0.65 ? ['pocion', rpick(Object.keys(BREWS))] : ['oro', 2] },
+    { id: c.id, traps: c.traps.slice(), curse, prize: rpick([['vida', 1], ['oro', 4], ['libro', rpick(Object.keys(TOMES))]]) },
+    { id: boss.id, traps: trapsFor(f, boss), curse: late }
+  ] };
+  return run.foes.list;
+}
+// no sale una maldición que no te haría nada
+const curseFits = k => k === 'silencio' ? run.fams.some(mutable) : k === 'sed' ? run.brews.length > 0 : k === 'antimagia' ? run.ench.some(Boolean) : true;
+const mutable = id => !ITEM[id].mods && !ITEM[id].copy;
 function setDiceCount() {
   const n = clamp(3 + modOf('dice'), 3, 4);
   if (n === N) return;
@@ -1570,15 +1596,16 @@ function breakRelic(id, text) {
 }
 function startFight() {
   let f = run.floor;
-  f > run.order.length && run.order.push(rpick(BOSSES).id);
-  let B = bossOf(f);
-  let hp = floorHp(f, B);
+  const k = run.step, foe = foesFor(f)[k], muted = run.fams.filter(mutable);
+  let B = BOSSES.find(b => b.id === foe.id);
+  let hp = floorHp(f, B, k);
   fight = {
     id: ++fightSeq,
     B: B,
     hp: hp,
     maxHp: hp,
-    tiradas: tirMax(),
+    k, curse: foe.curse, mute: foe.curse === 'silencio' && muted.length ? pick(muted) : null,
+    tiradas: 1,
     throws: 0,
     round: 1,
     hurt: !1,
@@ -1587,9 +1614,11 @@ function startFight() {
     stars: [],
     pool: null,
     frozen: 0,
-    traps: run.nextTraps || trapsFor(f, B),
+    traps: foe.traps.slice(),
     roundId: fightSeq * 100 + 1
-  }, run.nextTraps = null, enterFight(true);
+  };
+  state = 'play'; fight.tiradas = tirMax();
+  enterFight(true);
 }
 // pone en escena la pelea que ya está en `fight` (nueva o recuperada)
 function enterFight(fresh) {
@@ -1603,21 +1632,23 @@ function enterFight(fresh) {
     dying: 0,
     rise: 1,
     slamY: 0
-  }), setDiceCount(), collectAll(), placeTable(), setFogDice(trapOn('niebla')), state = 'play', stat('floor', f, !0), fresh && hook('onFight', (fn, S) => fn(R_API(), S));
+  }), setDiceCount(), collectAll(), placeTable(), setFogDice(trapOn('niebla')), state = 'play', stat('floor', f, !0), fresh && fight.k === 2 && hook('onFight', (fn, S) => fn(R_API(), S));
   bossAnim.furious = fight.hp < fight.maxHp * 0.35; bossAnim.rage = 0; bossAnim.pain = 0;
   updateHud(), introCard(B), sfx('slam'), camShake = 0.5;
   gameDelay(() => { if (state === 'play') { roar(B.id); bossAnim.roar = 1; buzz([30, 40, 60]); } }, 620);
-  idleT = 0; coach(f === 1 ? 'tirar' : null);
+  if (fresh && fight.mute) gameDelay(() => famTrigger(fight.mute, 'Silenciada', '#c86aff'), 700);
+  idleT = 0; coach(f === 1 && !fight.k ? 'tirar' : null);
 }
 
 /* ---------- tarjeta de presentación, consejos y mapa del descenso ---------- */
+const curseTag = k => k ? `<span class="tag curse" data-curse="${k}">${CURSES[k].name}</span>` : '';
 let introT = 0, idleT = 0, coachKey = null;
 function introCard(B) {
   const el = $('intro'), fresh = [];
   const chips = fight.traps.map(k => { if (!prof.told['tr_' + k] && trapOn(k)) { fresh.push(k); prof.told['tr_' + k] = 1; } return `<span class="tag${trapOn(k) ? '' : ' off'}">${TRAPS[k].name}</span>`; }).join('');
-  el.innerHTML = `<small>${run.floor > FLOORS ? 'Infinito · ' : B.final ? 'Jefe final · ' : ''}Piso ${run.floor}</small><b>${B.name}</b><i>${LORE[B.id][0]}</i><div class="chips">${modOf('exile') ? '<span class="tag off">Sin trampas</span>' : chips}</div>${fresh.length ? `<p>${fresh.slice(0, 2).map(k => `<u>${TRAPS[k].name}.</u> ${tinta(TRAPS[k].desc)}`).join('<br>')}</p>` : ''}`;
+  el.innerHTML = `<small>${run.floor > FLOORS ? 'Infinito · ' : ''}${B.final && fight.k === 2 ? 'Jefe final' : TIERS[fight.k].name} · Piso ${run.floor}</small><b>${B.name}</b><i>${LORE[B.id][0]}</i><div class="chips">${modOf('exile') ? '<span class="tag off">Sin trampas</span>' : chips}${curseTag(fight.curse)}</div>${fight.curse ? `<p><u class="cur">${CURSES[fight.curse].name}.</u> ${tinta(CURSES[fight.curse].desc)}</p>` : ''}${fresh.length ? `<p>${fresh.slice(0, 2).map(k => `<u>${TRAPS[k].name}.</u> ${tinta(TRAPS[k].desc)}`).join('<br>')}</p>` : ''}`;
   el.className = ''; void el.offsetWidth; el.className = 'on';
-  clearTimeout(introT); introT = setTimeout(() => { el.className = 'on out'; }, fresh.length ? 5200 : 2600);
+  clearTimeout(introT); introT = setTimeout(() => { el.className = 'on out'; }, fresh.length || fight.curse ? 5200 : 2600);
   if (fresh.length) saveProf();
 }
 function hideIntro() { clearTimeout(introT); if ($('intro').className === 'on') $('intro').className = 'on out'; }
@@ -1631,13 +1662,14 @@ function coachNext() { coach(['tirar', 'runa', ...(run.brews.length ? ['frasco']
 function coachDone() { if (coachKey) { prof.told['c_' + coachKey] = 1; coachKey = null; saveProf(); } $('hint').classList.add('off'); }
 let mapKey = '';
 function renderMap() {
-  const key = run && state !== 'title' ? `${run.floor}|${state === 'shop'}|${run.endless}` : '';
+  const key = run && state !== 'title' ? `${run.floor}|${run.step}|${state === 'shop'}|${run.endless}` : '';
   if (key === mapKey) return;
   mapKey = key;
   if (!key) { $('map').innerHTML = ''; return; }
-  const f = run.floor;
-  $('map').innerHTML = f > FLOORS ? `<span class="inf">∞ ${f}</span>` : Array.from({ length: FLOORS }, (_, k) => `<i class="${k + 1 < f || (k + 1 === f && state === 'shop') ? 'done' : k + 1 === f ? 'now' : ''}${k + 1 === FLOORS ? ' last' : ''}"></i>`).join('');
-  $('map').setAttribute('aria-label', `Piso ${f} de ${FLOORS}`);
+  const f = run.floor, won = run.step + (state === 'shop' ? 1 : 0), clear = won > 2;
+  const pips = f ? `<span class="pips">${TIERS.map((_, k) => `<u class="${k < won ? 'done' : k === won ? 'now' : ''}"></u>`).join('')}</span>` : '';
+  $('map').innerHTML = f > FLOORS ? `<span class="inf">∞ ${f}</span>${pips}` : Array.from({ length: FLOORS }, (_, k) => `<i class="${k + 1 < f || (k + 1 === f && clear) ? 'done' : k + 1 === f ? 'now' : ''}${k + 1 === FLOORS ? ' last' : ''}"></i>${k + 1 === f && !clear ? pips : ''}`).join('');
+  $('map').setAttribute('aria-label', `Piso ${f} de ${FLOORS}, ${clear ? 'superado' : TIERS[Math.min(won, 2)].name}`);
 }
 
 /* ---------- partida guardada: se retoma donde la dejaste ---------- */
@@ -1647,6 +1679,7 @@ function saveRun() {
   if (!run || box || flasks.some(f => f.state === 'fly')) return;
   let s = null;
   if (state === 'play' && fight && live().every(d => d.state === 'idle')) s = { kind: 'fight', fight: { ...fight, B: fight.B.id } };
+  else if (state === 'path') s = { kind: 'path' };
   else if (inShop()) s = { kind: state, shop: { ids: shopSlots.map(o => o.id), sold: shopSlots.map(o => o.sold), rerollCost, boxUsed, freeBoxDone, info: shopInfo, tome: shopTome } };
   if (s) try { guardar(RUN_KEY, { v: 1, seq: fightSeq, run, ...s }); } catch { /* sin almacenamiento */ }
 }
@@ -1662,9 +1695,10 @@ function loadRun() {
 function resumeRun(s) {
   document.body.classList.remove('title'); $('ov').classList.remove('menuov');
   hideOverlay(); collectAll();
-  run = { brews: [], ench: [null, null, null, null], books: [], dry: 0, loot: null, ...s.run }; fightSeq = s.seq;
+  run = { brews: [], ench: [null, null, null, null], books: [], dry: 0, loot: null, step: 2, rage: 0, met: [], foes: null, minis: 0, ...s.run }; fight = null; fightSeq = s.seq;
   rebuildFams(); setDiceCount();
-  if (s.kind === 'fight') { fight = { fx: {}, stars: [], pool: null, frozen: 0, ...s.fight, B: BOSSES.find(b => b.id === s.fight.B), slammed: false }; enterFight(false); }
+  if (s.kind === 'fight') { fight = { fx: {}, stars: [], pool: null, frozen: 0, k: 2, curse: null, mute: null, ...s.fight, B: BOSSES.find(b => b.id === s.fight.B), slammed: false }; enterFight(false); }
+  else if (s.kind === 'path') pathScreen();
   else enterShop(s.kind, s.shop.info[0], s.shop.info[1], s.shop);
 }
 
@@ -1682,7 +1716,7 @@ function updateHud() {
   document.body.dataset.mode = state;
   if (newsQueue.length && (state === 'play' || inShop())) showNews();
   if (fight?.B) document.documentElement.style.setProperty('--enemy', SMOKE[fight.B.id]?.[3] || '#ffc874');
-  if ($('hud').classList.toggle('idle', !run || state === 'title' || state === 'end'), $('hud').classList.toggle('shop', inShop()), document.body.classList.toggle('shop', inShop()), !run || ($('hearts').innerHTML = Array.from({
+  if ($('hud').classList.toggle('idle', !run || state === 'title' || state === 'end'), $('hud').classList.toggle('shop', inShop() || state === 'path'), document.body.classList.toggle('shop', inShop()), !run || ($('hearts').innerHTML = Array.from({
     length: run.maxHearts
   }, (_, k) => `<img src="${HEART[k < run.hearts ? 1 : 0]}" alt="">`).join(''), hudPrev.hearts !== void 0 && hudPrev.hearts !== run.hearts && bumpEl($('lifebox')), hudPrev.gold !== void 0 && hudPrev.gold !== run.gold && bumpEl($('gold')), hudPrev.hearts = run.hearts, hudPrev.gold = run.gold, $('gold').textContent = run.gold, stat('gold', run.gold, !0), !fight)) return;
   let B = fight.B;
@@ -1695,11 +1729,11 @@ function updateHud() {
     $('portrait').dataset.foe = B.id;
   }
   if (!fight.throws) showResult(0, 1, 0, false);
-  $('bossname').textContent = B.name, $('bossnum').textContent = run.floor <= FLOORS ? `${run.floor}/${FLOORS}` : `\u221E${run.floor}`, $('hpfill').style.width = 100 * fight.hp / fight.maxHp + '%', $('hpbar').style.setProperty('--hp', 100 * fight.hp / fight.maxHp + '%'), $('hptext').textContent = `${fight.hp} / ${fight.maxHp}`, $('traps').innerHTML = modOf('exile') ? '<span class="tag off">Sin trampas</span>' : (() => {
-    let keep = innerWidth < 600 && fight.traps.length > 2 ? 1 : 3,
+  $('bossname').textContent = B.name, $('bossnum').textContent = run.floor <= FLOORS ? `${run.floor}/${FLOORS}` : `\u221E${run.floor}`, $('hpfill').style.width = 100 * fight.hp / fight.maxHp + '%', $('hpbar').style.setProperty('--hp', 100 * fight.hp / fight.maxHp + '%'), $('hptext').textContent = `${fight.hp} / ${fight.maxHp}`, $('traps').innerHTML = curseTag(fight.curse) + (modOf('exile') ? '<span class="tag off">Sin trampas</span>' : (() => {
+    let keep = innerWidth < 600 && fight.traps.length + !!fight.curse > 2 ? 1 : 3,
       tags = fight.traps.slice(0, keep).map(k => `<span class="tag${trapOn(k) ? '' : ' off'}" data-trap="${k}">${TRAPS[k].name}</span>`);
     return fight.traps.length > keep && tags.push(`<span class="tag">+${fight.traps.length - keep}</span>`), tags.join('');
-  })(), hudPrev.tir !== void 0 && hudPrev.tir !== fight.tiradas && bumpEl($('tiradas')), hudPrev.hp !== void 0 && hudPrev.hp !== fight.hp && bumpEl($('hptext')), hudPrev.tir = fight.tiradas, hudPrev.hp = fight.hp, $('tiradas').innerHTML = Array.from({
+  })()), hudPrev.tir !== void 0 && hudPrev.tir !== fight.tiradas && bumpEl($('tiradas')), hudPrev.hp !== void 0 && hudPrev.hp !== fight.hp && bumpEl($('hptext')), hudPrev.tir = fight.tiradas, hudPrev.hp = fight.hp, $('tiradas').innerHTML = Array.from({
     length: Math.max(tirMax(), fight.tiradas)
   }, (_, k) => `<img src="${D20}" class="${k < fight.tiradas ? '' : 'used'}" alt="">`).join(''), $('all').disabled = state !== 'play' || !live().some(d => d.state === 'idle');
 }
@@ -1862,6 +1896,7 @@ function guardianDamage(ctx) {
   }
 }
 function computeDamage() {
+  const noRunes = cursed('eclipse');
   let rolls = live().map(d => {
       let {
           x: x,
@@ -1883,7 +1918,7 @@ function computeDamage() {
         wall: d.hitWall,
         hitDie: d.hitDie,
         hits: d.hits,
-        rune: !!rz,
+        rune: !!rz && !noRunes,
         curve: d.curved,
         bounces: d.bounces,
         bumped: d.bumped,
@@ -1912,6 +1947,7 @@ function computeDamage() {
   for (const r of rolls) if (!r.dead && r.ench === 'escarcha' && r.v < 8) { spell(r, `ESCARCHA ${r.v}\u21928`); r.v = 8; }
   const echo = Math.max(0, ...rolls.filter(r => !r.dead && r.ench !== 'eco').map(r => r.v));
   for (const r of rolls) if (!r.dead && r.ench === 'eco' && r.v < echo) { spell(r, `ECO ${r.v}\u2192${echo}`); r.v = echo; }
+  if (cursed('desprecio')) for (const r of rolls) if (!r.dead && r.v < 6) kill(r, 'DESPRECIO', '#c86aff');
   if (trapOn('robo')) {
     let t = rolls.filter(r => !r.dead && !r.safe).sort((a, b) => b.v - a.v)[0];
     t && (kill(t, 'ROBADO', '#ffb030'), t.d.state = 'stolen', t.d.flyT = 0, killFloat(t.d.label), t.d.label = null);
@@ -1971,6 +2007,7 @@ function computeDamage() {
     if (fight.pool && zoneAt('gold', r.x, r.z)) { C._gold += 3; C.evs.push({ die: r.d, text: '+3 óbolos', color: '#ffc02a' }); }
   }
   guardianDamage(C);
+  for (const r of C.live) if (cursed('pares') && r.v % 2 === 0 || cursed('nones') && r.v % 2) { r.dmg = Math.floor(r.dmg / 2); C.evs.push({ die: r.d, text: 'MALDITO ½', color: '#c86aff' }); }
   for (let r of C.live) r.half && (r.dmg = Math.floor(r.dmg / 2));
   for (let r of C.live) hook('die', (fn, S, it) => {
     it.late && fn(r, C, S);
@@ -2007,7 +2044,7 @@ function computeDamage() {
       crits: vals.filter(v => v === 20).length,
       parity: vals.length >= 3 && (vals.every(v => v % 2 === 0) || vals.every(v => v % 2 === 1))
     },
-    sum = C.live.reduce((s, r) => s + r.dmg, 0),
+    sum = (cursed('discordia') && Object.assign(cb, { trio: false, pair: false, straight: false, crits: 0, parity: false }), C.live.reduce((s, r) => s + r.dmg, 0)),
     lines = [{
       text: `Dados: ${sum}`
     }],
@@ -2045,7 +2082,7 @@ function computeDamage() {
     text: `${cb.crits > 1 ? cb.crits + ' CR\xCDTICOS' : 'CR\xCDTICO'}  +${Rl.critFlat * cb.crits}`,
     color: '#ff9f1c'
   });
-  return C.nCombo = (cb.trio || cb.pair ? 1 : 0) + (cb.straight ? 1 : 0) + (cb.parity ? 1 : 0), hook('tot', (fn, S) => fn(C, S)), flat += C._flat, mult *= C._mult, lines.push(...C.lines), C.total = Math.max(0, Math.round((sum + flat) * mult)), C.displayBase = sum + flat, C.displayMult = mult, {
+  return C.nCombo = (cb.trio || cb.pair ? 1 : 0) + (cb.straight ? 1 : 0) + (cb.parity ? 1 : 0), hook('tot', (fn, S) => fn(C, S)), cursed('coraza') && fight.throws === 1 && (C._mult *= 0.5, C.lines.push({ text: 'CORAZA  x0.5' })), flat += C._flat, mult *= C._mult, lines.push(...C.lines), C.total = Math.max(0, Math.round((sum + flat) * mult)), C.displayBase = sum + flat, C.displayMult = mult, {
     C: C,
     rolls: rolls,
     ev: C.evs,
@@ -2072,6 +2109,7 @@ function panelLine(text, big) {
 async function resolve() {
   state = 'resolve'; updateHud();
   run.throwsTotal++; fight.throws++; stat('throws');
+  if (cursed('peaje') && run.gold > 0) { run.gold--; floatText('-1 óbolo', bossFocus(), { color: '#c86aff', cls: 'small' }); updateHud(); }
   if (trapOn('niebla')) {
     setFogDice(false);
     live().forEach(d => { if (d.state === 'done') { d.label.el.textContent = d.value; celebrate(d); } });
@@ -2081,7 +2119,7 @@ async function resolve() {
   $('panel').innerHTML = '';
   // cada paso suena una nota más arriba y va un poco más rápido que el anterior
   let n = 0;
-  const beat = (kind, ms) => { sfx(kind, { n: n++ }); return wait(Math.max(ms * 0.5, ms * 0.94 ** n)); };
+  const beat = (kind, ms) => { sfx(kind, { n: n++ }); return wait(Math.max(ms * 0.4, ms * 0.9 ** n)); };
   for (const e of R0.ev) {
     const p = e.die.mesh.position.clone(); p.y += 2.1;
     if (e.fam) famTrigger(e.fam, FAM[e.fam].name);
@@ -2135,6 +2173,7 @@ async function resolve() {
   sev && stat('sevens', sev);
   let rn = C.live.filter(r => r.rune).length;
   if (rn && stat('runes', rn), stat('dmg', R0.total, !0), run.best = Math.max(run.best, R0.total), hook('end', (fn, S) => fn(C, S)), C._gold && (run.gold += C._gold, sfx('coin')), updateHud(), await wait(900), $('panel').classList.remove('on'), fight.hp <= 0) return bossDefeated();
+  if (cursed('costra')) { const n = Math.min(Math.round(fight.maxHp * 0.05), fight.maxHp - fight.hp); if (n) { fight.hp += n; floatText(`+${n} de vida`, bossFocus(), { color: '#7ae06a', cls: 'small' }); } }
   if (fight.tiradas--, fight.tiradas <= 0) {
     if (await bossAttack(), run.hearts <= 0) return gameOver();
     fight.tiradas = tirMax(), fight.round++, fight.roundId++, hook('onRound', (fn, S) => fn(R_API(), S)), toast(`Recuperas ${tirMax()} tiradas`, 1500);
@@ -2177,7 +2216,7 @@ async function bossAttack() {
   run.hearts--; run.lost++; fight.hurt = true;
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
   sfx('hurt'); if (!halted) wound(); buzz([120, 60, 120]); painFx = 1;
-  if (diffAt(8)) { fight.hp = Math.min(fight.maxHp, fight.hp + Math.round(fight.maxHp * 0.1)); toast('El jefe recupera vida', 1200); }
+  if (diffAt(8)) { fight.hp = Math.min(fight.maxHp, fight.hp + Math.round(fight.maxHp * 0.1)); toast('Tu rival recupera vida', 1200); }
   if (run.hearts <= 0) {
     const bones = run.fams.find(id => ITEM[id].mods?.bones), ankh = run.fams.find(id => ITEM[id].mods?.ankh);
     if (bones && fight.hp <= fight.maxHp * 0.25) { run.hearts = 1; cur = bones; breakRelic(bones, '¡Te salvó!'); cur = null; }
@@ -2202,8 +2241,16 @@ async function bossDefeated() {
       shape: k % 3
     }), camShake = 0.8;
   }, k * 180);
-  toast(`\xA1${fight.B.name} derrotado!`, 2000), run.kills++, prof.beat[fight.B.id] || (prof.beat[fight.B.id] = 1, stat('bosses', Object.keys(prof.beat).length, !0)), stat('beat_' + fight.B.id), fight.hurt || stat('flawless'), fight.throws === 1 && stat('oneshot'), tune(), hook('onBoss', (fn, S) => fn(R_API(), S));
-  let reward = Math.max(1, 4 + 2 * (fight.tiradas - 1) + modOf('reward') - (diffAt(3) ? 2 : 0)),
+  toast(`\xA1${fight.B.name} derrotado!`, 2000);
+  if (fight.k < 2) {                                         // Guardia y Campeón: paga corta, sin botín ni intereses
+    run.minis++; stat('minis'); tune();
+    const pay = TIERS[fight.k].gold;
+    await wait(1200); run.gold += pay; sfx('coin');
+    if (fight.k === 1) return openShop(pay, 0);
+    run.step++; return pathScreen();
+  }
+  run.kills++, prof.beat[fight.B.id] || (prof.beat[fight.B.id] = 1, stat('bosses', Object.keys(prof.beat).length, !0)), stat('beat_' + fight.B.id), fight.hurt || stat('flawless'), fight.throws === 1 && stat('oneshot'), tune(), hook('onBoss', (fn, S) => fn(R_API(), S));
+  let reward = Math.max(1, TIERS[2].gold + fight.tiradas - 1 + modOf('reward') - (diffAt(3) ? 2 : 0)),
     interest = Math.min(Math.floor(run.gold / 5), Math.max(4, modOf('interestCap')));
   if (await wait(1900), run.gold += reward + interest, sfx('coin'), run.floor === FLOORS && !run.endless) return victory();
   run.loot = lootBrews();
@@ -2602,22 +2649,18 @@ function updateBox(dt, t) {
   });
   if (!box.open && box.t > 1.6) { box.open = true; selectShop(null); renderTags(); }
 }
-function prepNext() {
-  const f = run.floor + 1;
-  if (f > run.order.length) run.order.push(rpick(BOSSES).id);
-  run.nextTraps = trapsFor(f, bossOf(f));
-  return bossOf(f);
-}
+// a quién toca enfrentar al salir de la tienda
+const nextUp = () => state === 'pick' || run.step === 2 ? { f: run.floor + 1, k: 0 } : { f: run.floor, k: run.step + 1 };
 // ficha del jefe que sigue: retrato, vida, trampas y qué hace la suya
-function foeCard(B, f, traps, side = '') {
-  const own = traps[0];
-  return `<span class="foecard"><img src="${portraitBoss(B.id)}" alt=""><span class="who"><small>Sigue · piso ${f}${f <= FLOORS ? '/' + FLOORS : ''}</small><b>${B.name}</b><span class="life"><i>${floorHp(f, B)}</i> de vida</span></span>${side}</span><span class="tdesc">${traps.map(k => `<i class="tag">${TRAPS[k].name}</i>`).join(' ')} ${tinta(TRAPS[own].desc)}</span>`;
+function foeCard({ f, k }, side = '') {
+  const foe = foesFor(f)[k], B = BOSSES.find(b => b.id === foe.id), own = foe.traps[0];
+  return `<span class="foecard"><img src="${portraitBoss(B.id)}" alt=""><span class="who"><small>${TIERS[k].name} · piso ${f}${f <= FLOORS ? '/' + FLOORS : ''}</small><b>${B.name}</b><span class="life"><i>${floorHp(f, B, k)}</i> de vida</span></span>${side}</span><span class="tdesc">${curseTag(foe.curse)} ${foe.traps.map(t => `<i class="tag">${TRAPS[t].name}</i>`).join(' ')} ${foe.curse ? tinta(CURSES[foe.curse].desc) : own ? tinta(TRAPS[own].desc) : 'Sin trampas.'}</span>`;
 }
 function enterShop(mode, reward = 0, interest = 0, saved = null) {
   shopInfo = [reward, interest];
-  if (state = mode, hideOverlay(), rerollCost = modOf('freeReroll') ? 0 : 1, boxUsed = !1, freeBoxDone = !1, box = null, setOffers(saved ? saved.ids : pickOffers(3)), potionSlot.root.visible = bellSlot.root.visible = mode === 'shop', setTome(saved ? saved.tome || null : mode === 'shop' ? rollTome() : null), $('shophead').querySelector('.store-sign').textContent = mode === 'pick' ? 'REGALO' : 'TIENDA', $('shoptitle').textContent = mode === 'pick' ? 'El mercader' : 'El mercader', mode === 'pick') $('shopsub').innerHTML = `<span class="say">Elige una reliquia gratis para empezar el descenso.</span>${foeCard(bossOf(1), 1, bossOf(1).traps)}`;else {
-    let nb = saved && run.nextTraps ? bossOf(run.floor + 1) : prepNext();
-    $('shopsub').innerHTML = foeCard(nb, run.floor + 1, run.nextTraps, reward ? `<span class="won"><small>Botín</small><b>${coinTag('+' + reward)}</b>${interest ? `<small>Interés</small><b>${coinTag('+' + interest)}</b>` : ''}</span>` : '');
+  if (state = mode, hideOverlay(), rerollCost = modOf('freeReroll') ? 0 : 1, boxUsed = !1, freeBoxDone = !1, box = null, setOffers(saved ? saved.ids : pickOffers(3)), potionSlot.root.visible = bellSlot.root.visible = mode === 'shop', setTome(saved ? saved.tome || null : mode === 'shop' ? rollTome() : null), $('shophead').querySelector('.store-sign').textContent = mode === 'pick' ? 'REGALO' : 'TIENDA', $('shoptitle').textContent = mode === 'pick' ? 'El mercader' : 'El mercader', mode === 'pick') $('shopsub').innerHTML = `<span class="say">Elige una reliquia gratis para empezar el descenso.</span>${foeCard(nextUp())}`;else {
+    if (run.step === 2) run.rage = 0;
+    $('shopsub').innerHTML = foeCard(nextUp(), reward ? `<span class="won"><small>Botín</small><b>${coinTag('+' + reward)}</b>${interest ? `<small>Interés</small><b>${coinTag('+' + interest)}</b>` : ''}</span>` : '');
   }
   $('shophead').classList.toggle('pick', mode === 'pick');
   if (saved) {
@@ -2629,9 +2672,44 @@ function enterShop(mode, reward = 0, interest = 0, saved = null) {
   if (mode === 'shop' && run.loot) lootScreen();
 }
 function leaveShop() { $('shopui').classList.add('hidden'); $('ptags').innerHTML = ''; if (box) { box.slots.forEach(sl => chestSlot.root.remove(sl.holder)); box = null; } }
-function pickScreen() { run.floor = 0; enterShop('pick'); }
+function pickScreen() { run.floor = run.step = 0; enterShop('pick'); }
 function openShop(reward, interest) { enterShop('shop', reward, interest); }
-function goNext() { leaveShop(); hideOverlay(); run.loot = null; run.floor++; startFight(); }
+function goNext() {
+  if (state !== 'shop') return;                              // un segundo toque no se brinca una pelea
+  leaveShop(); hideOverlay(); run.loot = null;
+  if (run.step === 2) { run.floor++; run.step = 0; run.rage = 0; } else run.step++;
+  pathScreen();
+}
+/* ---------- el piso: Guardia, Campeón y Jefe. Se pelea o se salta por un premio ---------- */
+// el premio siempre sirve: si no cabe, se paga en óbolos
+function prizeOf(foe) {
+  const [kind, v] = foe.prize;
+  if (kind === 'pocion' && run.brews.length < MAX_BREWS) return { kind, v, icon: brewIcon(v), text: BREWS[v].name };
+  if (kind === 'libro' && run.books.length < MAX_BOOKS) return { kind, v, icon: tomeIcon(v), text: TOMES[v].name };
+  if (kind === 'vida' && run.hearts < run.maxHearts) return { kind, v, icon: HEART[1], text: '+1 corazón' };
+  const n = kind === 'oro' ? v : kind === 'pocion' ? 2 : 4;
+  return { kind: 'oro', v: n, icon: COIN, text: `+${n} óbolos` };
+}
+function pathScreen() {
+  state = 'path'; hideIntro(); $('toast').classList.remove('show'); coach(null); clearTable(); clearHazards();
+  const f = run.floor, list = foesFor(f);
+  const card = (foe, k) => {
+    const B = BOSSES.find(b => b.id === foe.id), T0 = TIERS[k], now = k === run.step, done = k < run.step, pz = now && k < 2 && prizeOf(foe);
+    return `<div class="card rival ${now ? 'on' : done ? 'past' : ''}"><img src="${portraitBoss(foe.id)}" alt=""><div><small>${B.final && k === 2 ? 'Jefe final' : T0.name}${done ? ' · superado' : ''}</small><b>${B.name}</b>${done ? '' : `<p><i>${floorHp(f, B, k)}</i> de vida${k === 2 && run.rage ? ` <em>+${Math.round(run.rage * 100)}%</em>` : ''} · ${T0.tir} tiradas <span>· ${coinTag('+' + T0.gold)}</span></p>`}</div>${done ? '' : `
+      <div class="wide">${curseTag(foe.curse)}${foe.traps.map(t => `<span class="tag">${TRAPS[t].name}</span>`).join('')}${foe.curse ? `<p>${tinta(CURSES[foe.curse].desc)}</p>` : foe.traps.length ? '' : '<span class="tag off">Sin trampas</span>'}</div>`}${now ? `
+      <div class="${pz ? 'two' : 'wide'}"><button class="green" data-act="fight">Pelear</button>${pz ? `<button data-act="skip"><img src="${pz.icon}" alt=""><small>Saltar y tomar</small><span>${pz.text}</span></button>` : ''}</div>${pz ? `<p class="wide warn">Si saltas, el jefe del piso tendrá ${Math.round(T0.rage * 100)}% más de vida${k === 1 ? ' y no habrá tienda' : ''}.</p>` : ''}` : ''}</div>`;
+  };
+  showOverlay(`<div class="alq path"><h2>Piso ${f}${f <= FLOORS ? ' de ' + FLOORS : ''}</h2><div class="trio">${list.map(card).join('')}</div><button class="big" data-act="menu">Guardar y salir</button></div>`);
+  tune(); updateHud();
+}
+function skipFoe() {
+  if (state !== 'path' || run.step > 1) return;
+  const p = prizeOf(foesFor(run.floor)[run.step]);
+  if (p.kind === 'pocion') run.brews.push(p.v); else if (p.kind === 'libro') run.books.push({ id: p.v, used: false }); else if (p.kind === 'vida') run.hearts++; else run.gold += p.v;
+  sfx(p.kind === 'oro' ? 'coin' : p.kind === 'libro' ? 'page' : 'heal');
+  run.rage += TIERS[run.step].rage; run.step++; stat('skips');
+  pathScreen();
+}
 function shopTap(x, y) {
   const r = relicAt(x, y);
   if (r && state === 'shop' && !box) { selectShop({ kind: 'owned', id: r.id }); r.swing = 0.7; sfx('pop'); return; }
@@ -2688,7 +2766,7 @@ const flasks = Array.from({ length: MAX_BREWS }, (_, i) => {
 const brewIcon = id => iconCache['p_' + id] || (iconCache['p_' + id] = iconOf(buildFlask(id).group, 48, [0.15, 0.3, 0], 0.55));
 const tomeIcon = id => iconCache['l_' + id] || (iconCache['l_' + id] = iconOf(buildTome(id).group, 48, [0.12, 0.42, 0], 0.55));
 const enchIcon = id => { const k = 'd_' + (id || prof.skin); return iconCache[k] || (iconCache[k] = iconOf(new THREE.Mesh(geo, id ? enchLook(id).mat : dieMat), 48, [0.35, 0.5, 0], 0.56)); };
-const brewRoom = () => state === 'play' && !fight.fx.used && live().every(d => d.state === 'idle') && !flasks.some(f => f.state === 'fly');
+const brewRoom = () => state === 'play' && !cursed('sed') && !fight.fx.used && live().every(d => d.state === 'idle') && !flasks.some(f => f.state === 'fly');
 function syncFlasks() {
   flasks.forEach((f, i) => {
     const id = run && run.brews[i] || null;
@@ -2710,7 +2788,7 @@ function flaskAt(x, y, reach) {
   if (state !== 'play') return null;
   let best = null, bd = Math.min(reach, 46);
   for (const f of flasks) if (f.id && f.state === 'idle') { const s = screenOf(f.mesh.position), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = f; } }
-  if (best && !brewRoom()) { toast(fight.fx.used ? 'Solo una poción por tirada' : 'Lánzala antes que los dados', 1300); sfx('deny'); return null; }
+  if (best && !brewRoom()) { toast(cursed('sed') ? 'La maldición no te deja usar pociones' : fight.fx.used ? 'Solo una poción por tirada' : 'Lánzala antes que los dados', 1300); sfx('deny'); return null; }
   return best;
 }
 // dónde caería: un punto de la mesa, el jefe, o nada si sigue sobre tu mano
@@ -2895,7 +2973,7 @@ function enchantAct(act, k) {
 function endStats() {
   return `<div class="endstats">
     <div><b>${Math.min(run.floor, FLOORS)}${run.floor > FLOORS ? '+' + (run.floor - FLOORS) : ''}</b><span>piso</span></div>
-    <div><b>${run.kills}</b><span>jefes</span></div>
+    <div><b>${run.kills + (run.minis || 0)}</b><span>rivales</span></div>
     <div><b>${run.dealt}</b><span>daño total</span></div>
     <div><b>${run.best}</b><span>mejor tirada</span></div>
     <div><b>${run.throwsTotal}</b><span>tiradas</span></div>
@@ -2957,7 +3035,7 @@ document.addEventListener('click', i => {
         return;
       }
     case 'pick':
-      run.fams.push(t), afterFams(), famTrigger(t, '¡Tuya!'), leaveShop(), run.floor = 1, startFight(), sfx('buy');
+      run.fams.push(t), afterFams(), famTrigger(t, '¡Tuya!'), leaveShop(), run.floor = 1, run.step = 0, pathScreen(), sfx('buy');
       break;
     case 'buy':
       {
@@ -3007,6 +3085,8 @@ document.addEventListener('click', i => {
     case 'skipbox':
       closeBox();
       break;
+    case 'fight': if (state === 'path') { hideOverlay(); startFight(); } break;
+    case 'skip': skipFoe(); break;
     case 'next':
       if (modOf('freeBox') && !freeBoxDone && !box) {
         freeBoxDone = !0, openBox(!0);
@@ -3077,7 +3157,7 @@ function refreshMenu() {
   const saved = menuView === 'main' && loadRun(), day = today(), done = prof.daily[day];
   if (menuView === 'main') html = `<div class="menu main"><h1 class="logo" aria-label="NAT ONE">${spinTag}<img class="word" src="${wordmark()}" alt=""></h1>
        <div class="mbtns">
-       ${saved ? `<button data-act="m-resume" class="big blue">Continuar <small>${saved.kind === 'fight' ? `piso ${saved.run.floor} · ${BOSSES.find(b => b.id === saved.fight.B).name}` : saved.kind === 'pick' ? 'recién sentado' : `tienda del piso ${saved.run.floor}`}</small></button>` : ''}
+       ${saved ? `<button data-act="m-resume" class="big blue">Continuar <small>${saved.kind === 'fight' ? `piso ${saved.run.floor} · ${BOSSES.find(b => b.id === saved.fight.B).name}` : saved.kind === 'pick' ? 'recién sentado' : saved.kind === 'path' ? `piso ${saved.run.floor} · ${TIERS[saved.run.step].name}` : `tienda del piso ${saved.run.floor}`}</small></button>` : ''}
        <button data-act="m-play" class="big ${saved ? 'alt' : 'blue'}">${saved ? 'Partida nueva' : 'Jugar'}</button>
        <button data-act="m-daily" class="big daily">Reto del día <small>${done ? (done.win ? 'superado' : 'piso ' + done.floor) : day.slice(8) + '/' + day.slice(5, 7)}</small></button>
        <button data-act="m-opts" class="big gold">Opciones</button>
@@ -3100,7 +3180,7 @@ function refreshMenu() {
     const foes = dailyOrder(day).map(id => BOSSES.find(b => b.id === id)), last = foes[foes.length - 1];
     html = `<div class="menu"><h2>Reto del día</h2>
       <div class="np panel box"><h3>El reto de hoy · ${day.slice(8)}/${day.slice(5, 7)}</h3>
-        <p class="goal">Vence a estos ${foes.length} jefes en orden, hasta <b>${last.name}</b>.</p>
+        <p class="goal">Vence a estos ${foes.length} jefes, cada uno con su Guardia y su Campeón, hasta <b>${last.name}</b>.</p>
         <ol class="foes">${foes.map((b, k) => `<li class="${b.final ? 'last' : ''}"><img src="${portraitBoss(b.id)}" alt=""><span>${b.name}</span><i>${k + 1}</i></li>`).join('')}</ol></div>
       <div class="np panel box"><h3>Cómo funciona</h3>
         <ul class="dlist" style="--c:#ffd23f"><li>Hoy a todos les tocan los mismos jefes. Mañana cambian.</li><li>Empiezas de cero, con la dificultad de la vela blanca.</li><li>Tu marca es el daño total que hagas en la partida.</li><li>Puedes repetirlo: solo cuenta tu mejor intento.</li></ul>
@@ -3188,7 +3268,7 @@ function bookHtml(P) {
   }).join('')}</div>`;else if (bookTab === 'mesa') body = `<p class="bsub">Lo que te puede salir en la mesa de cada jefe.</p><div class="blist">${BOARD.map(([k, tile, name, desc]) => `<div class="brow foe thing"><div class="portrait"><img src="${boardIcon(k, tile)}" alt=""></div><b>${name || TRAPS[k].name}</b><small>${tinta(desc || TRAPS[k].desc)}</small><p><em>${k === 'runa' ? 'En todas las mesas.' : BOSSES.filter(b => b.traps.includes(k)).map(b => b.name).join(' · ')}</em></p></div>`).join('')}</div>`;else if (bookTab === 'diffs') body = `<p class="bsub">Gana con una vela para encender la siguiente. Los efectos se suman.</p><div class="blist">${DIFFS.map(d => `<div class="brow foe candle ${diffOpen(d.id) ? '' : 'off'}"><div class="portrait"><img src="${candleIcon(d)}" alt=""></div><b style="color:${d.id === 4 ? '#a99cc0' : d.color}">${d.name}</b><span>${prof.stats['win_d' + d.id] ? 'Ganada ✓' : diffOpen(d.id) ? 'Encendida' : 'Bloqueada'}</span><small>${tinta(d.desc)}</small></div>`).join('')}</div>`;else if (bookTab === 'feats') body = `<p class="bsub">${P.parts[4][0]} / ${FEATS.length} logros</p><div class="blist">${FEATS.map(f => { const v = Math.min(prof.stats[f.un[0]] || 0, f.un[1]), ok = v >= f.un[1]; return `<div class="brow feat ${ok ? '' : 'dim'}"><b>${ok ? '◆' : '◇'} ${f.name}</b><span>${ok ? '' : `${v}/${f.un[1]}`}</span><small>${oro(f.desc)}</small></div>`; }).join('')}</div>`;else if (bookTab === 'skins') body = `<div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
       <div class="blist">${SKINS.filter(s => s.un).map(s => `<div class="brow ${skinOpen(s) ? '' : 'dim'}"><b>${s.name} ${skinOpen(s) ? '✓' : ''}</b><small>${s.un[2]}</small></div>`).join('')}</div>`;else {
     let S = prof.stats;
-    body = `<div class="blist stats">${[['Partidas', S.runs], ['Victorias', S.wins], ['Piso más alto', S.floor], ['Jefes derrotados', S.bosses], ['Tiradas', S.throws], ['Mejor tirada', S.dmg], ['Combos', S.combos], ['Runas pisadas', S.runes], ['Cajas abiertas', S.boxes], ['Piezas únicas', S.legend], ['Reliquias vendidas', S.sold], ['Sietes', S.sevens], ['Pifias', S.fumbles], ['Veintes naturales', S.nat20], ['Jefes sin daño', S.flawless], ['Retos del día', S.dailies]].map(([k, v]) => `<div class="brow"><b>${k}</b><span>${v || 0}</span></div>`).join('')}</div>
+    body = `<div class="blist stats">${[['Partidas', S.runs], ['Victorias', S.wins], ['Piso más alto', S.floor], ['Jefes derrotados', S.bosses], ['Guardias y campeones', S.minis || 0], ['Tiradas', S.throws], ['Mejor tirada', S.dmg], ['Combos', S.combos], ['Runas pisadas', S.runes], ['Cajas abiertas', S.boxes], ['Piezas únicas', S.legend], ['Reliquias vendidas', S.sold], ['Sietes', S.sevens], ['Pifias', S.fumbles], ['Veintes naturales', S.nat20], ['Jefes sin daño', S.flawless], ['Retos del día', S.dailies]].map(([k, v]) => `<div class="brow"><b>${k}</b><span>${v || 0}</span></div>`).join('')}</div>
       ${prof.hist.length ? `<h3>Últimas partidas</h3><div class="blist">${prof.hist.map(h => `<div class="brow run"><img src="${portraitBoss(h.foe)}" alt=""><b>${h.win ? 'Victoria' : 'Piso ' + h.floor}</b><span>${h.daily ? 'Reto ' + h.daily.slice(5) : DIFFS[h.diff - 1].name}</span><small>Mejor tirada ${h.best} · ${h.fams.length} reliquias</small></div>`).join('')}</div>` : ''}
       <p class="bsub">Libro al ${P.pct}%: reliquias ${P.parts[0][0]}/${P.parts[0][1]} \xB7 jefes ${P.parts[1][0]}/${P.parts[1][1]} \xB7 velas ${P.parts[2][0]}/${P.parts[2][1]} \xB7 dados ${P.parts[3][0]}/${P.parts[3][1]}</p>`;
   }
@@ -3389,6 +3469,11 @@ dice.forEach(d => slotPos(d.i, d.mesh.position));
 /* ---------- bucle ---------- */
 let last = performance.now(), acc = 0, t = 0;
 const slot = new THREE.Vector3(), qSpin = new THREE.Quaternion(), axis = new THREE.Vector3(), mv = new CANNON.Vec3();
+// Guardias y Campeones son más chicos: encogen hacia el borde de la mesa para seguir agarrándola
+function tierSize() {
+  const s = fight ? TIERS[fight.k].size : 1, r = bossM.root;
+  r.scale.setScalar(s); r.position.z = T.z0 * (1 - s); r.position.y += RIM * (1 - s);
+}
 function frameBoss(model) {
   const head = model.head,
     data = head.userData;
@@ -3538,7 +3623,7 @@ function frame(now) {
     let f = A.onSlam;
     A.onSlam = null, f();
   }
-  A.slamY = slamY, bossM.root.visible = !!(run && fight) && A.dying < 1, bossM.root.position.x = (Math.random() - 0.5) * A.shake * 0.8 + (A.dying ? (Math.random() - 0.5) * 0.6 : 0), bossM.root.visible && bossM.update(dt, t, A), bossM.root.visible && frameBoss(bossM), updateHazards(dt, t), updateShelf(dt, t), inShop() && updateShop(dt, t), state === 'title' && demoTick(dt), camShake = Math.max(0, camShake - dt * 2.2);
+  A.slamY = slamY, bossM.root.visible = !!(run && fight) && A.dying < 1, bossM.root.position.x = (Math.random() - 0.5) * A.shake * 0.8 + (A.dying ? (Math.random() - 0.5) * 0.6 : 0), bossM.root.visible && bossM.update(dt, t, A), tierSize(), bossM.root.visible && frameBoss(bossM), updateHazards(dt, t), updateShelf(dt, t), inShop() && updateShop(dt, t), state === 'title' && demoTick(dt), camShake = Math.max(0, camShake - dt * 2.2);
   let cs = camShake * [0, 0.5, 1][opt().shake];
   camera.position.copy(camBase), camera.lookAt(TARGET), camera.position.add(new THREE.Vector3((Math.random() - 0.5) * cs, (Math.random() - 0.5) * cs, 0)), updateParticles(dt), updateFloats(dt), renderer.setRenderTarget(rt), updateSmoke(dt), renderer.render(bgScene, bgCam), renderer.autoClear = !1, inShop() ? renderer.render(shopScene, shopCam) : renderer.render(scene, camera), renderer.render(shelfScene, shelfCam), renderer.autoClear = !0, renderer.setRenderTarget(null), renderer.render(postScene, postCam), requestAnimationFrame(frame);
 }
@@ -3625,7 +3710,11 @@ function closePause(discard = false) {
   });
 }
 function bossRule() {
-  if (!fight || !run || inShop()) return '';
+  if (!fight || !run || inShop() || state === 'path') return '';
+  const own = guardRule(), c = fight.curse;
+  return c ? `<b>${CURSES[c].name}.</b> ${c === 'silencio' && fight.mute ? `${ITEM[fight.mute].name} no funciona.` : CURSES[c].desc}${own ? ' ' + own : ''}` : own;
+}
+function guardRule() {
   const key = fight.B.traps[0];
   if (!abyssRoster.some(a => a[3] === key) || !trapOn(key)) return '';
   if (key === 'penumbra') return 'Sombra ' + ((tirMax() - fight.tiradas) % 2 ? 'derecha' : 'izquierda') + ' · Daño a la mitad';
@@ -3644,7 +3733,7 @@ function openPause(view = 'pause') {
   const back = btn('pause', 'Volver');
   const restart = view === 'restart';
   if (view === 'pause') {
-    pauseSheet.innerHTML = `<h2>Pausa</h2><p>${inShop() ? 'El mercader' : fight.B.name + ' · Piso ' + run.floor}</p>
+    pauseSheet.innerHTML = `<h2>Pausa</h2><p>${inShop() ? 'El mercader' : fight.B.name + ' · ' + TIERS[fight.k].name + ' del piso ' + run.floor}</p>
    ${btn('resume', 'Continuar', 'primary')}
    <div class="pair">${btn('guide', 'Cómo jugar')}${btn('settings', 'Ajustes')}</div>
    ${btn('restart', 'Reiniciar partida')}${btn('exit', 'Salir al menú', 'danger')}`;
@@ -3663,8 +3752,9 @@ function openPause(view = 'pause') {
   <p>${tinta('Usa las runas para multiplicar el daño. Un 1 es una pifia. Un par da x1.5, un trío x3 y una escalera suma 15.')}</p>
   <p>Cada jefe suelta una poción. Arrástrala desde el lado de tus dados y suéltala sobre la mesa antes de lanzar: importa dónde cae. Solo una por tirada.</p>
   <p>Los libros raros de la tienda encantan un dado. Sacar el libro cuesta más que romper el encantamiento, y un libro ya usado no se puede vender.</p>
-  <p>Si agotas las tiradas, el jefe te quita un corazón. Toca las reliquias del estante para consultar sus efectos.</p>
-  ${!inShop() ? fight.traps.map(t => '<p><b>' + TRAPS[t].name + (trapOn(t) ? '' : ' (inactiva)') + '</b> ' + tinta(TRAPS[t].desc) + '</p>').join('') : '<p>Selecciona un objeto para inspeccionarlo. La campana renueva las ofertas.</p>'}
+  <p>Cada piso tiene tres peleas: Guardia, Campeón y Jefe. El Campeón siempre trae una maldición que cambia una regla. Puedes saltarte a los dos primeros por un premio, pero el jefe se vuelve más fuerte. La tienda abre después del Campeón y del Jefe.</p>
+  <p>Si agotas las tiradas, tu rival te quita un corazón. Toca las reliquias del estante para consultar sus efectos.</p>
+  ${!inShop() && fight.curse ? '<p><b>' + CURSES[fight.curse].name + '</b> ' + tinta(CURSES[fight.curse].desc) + '</p>' : ''}${!inShop() ? fight.traps.map(t => '<p><b>' + TRAPS[t].name + (trapOn(t) ? '' : ' (inactiva)') + '</b> ' + tinta(TRAPS[t].desc) + '</p>').join('') : '<p>Selecciona un objeto para inspeccionarlo. La campana renueva las ofertas.</p>'}
   <p class="keyhelp">P o Esc para pausar · M para sonido · F para pantalla completa · Espacio para lanzar</p></div>${back}`;
   } else {
     pauseSheet.innerHTML = `<h2>${restart ? '¿Reiniciar partida?' : '¿Salir al menú?'}</h2><p>${restart ? 'Perderás la partida actual. Tu colección y tus desbloqueos se conservan.' : 'Tu partida se queda guardada. Retómala con Continuar.'}</p>${btn('pause', 'Cancelar', 'primary')}${btn(restart ? 'again' : 'home', restart ? 'Reiniciar' : 'Salir al menú', 'danger')}`;
@@ -3819,7 +3909,8 @@ document.querySelector('link[rel=icon]').href = dieIcon();
 if (!__PROD__) window.__game = {   // panel de pruebas: no existe en la versión web
   get state() { return state; }, get run() { return run; }, get fight() { return fight; }, dice, zones: () => zones,
   slotScreen: i => screenOf(dice[i].mesh.position), shelf: () => shelfBox, shopSlots, shopTap, itemScreen: k => camOf(itemPos(shopSlots[k]), shopCam), potionScreen: () => camOf(itemPos(potionSlot), shopCam), startFight, openShop, rebuildFams, setHp: v => { fight.hp = v; updateHud(); },
-  fightBoss: (id, f) => { run.floor = f; run.order[f - 1] = id; run.nextTraps = null; leaveShop(); hideOverlay(); startFight(); },
+  TIERS, CURSES, path: pathScreen, damage: () => computeDamage().total, foes: f => foesFor(f),
+  fightBoss: (id, f, k = 2, curse = null, traps = null) => { if (k === 2) run.order[f - 1] = id; run.floor = f; run.step = k; run.rage = 0; run.foes = null; const l = foesFor(f); Object.assign(l[k], { id, curse }, k < 2 || traps ? { traps: traps || BOSSES.find(b => b.id === id).traps.slice() } : 0); leaveShop(); hideOverlay(); startFight(); },
   give: id => { run.fams.push(id); afterFams(); }, get prof() { return prof; }, chestScreen: () => camOf(itemPos(chestSlot), shopCam),
   hand: spinHand, icon: relicIcon, relicIds: RELIC_IDS, boxScreen: k => camOf(itemPos(box.slots[k]), shopCam), box: () => box && { ids: box.ids, open: box.open }, ITEMS, BREWS, TOMES, flasks, flaskScreen: k => screenOf(flasks[k].mesh.position), tableScreen: (x, z) => screenOf(new THREE.Vector3(x, 0, z)), setTome: id => { setTome(id); renderTags(); }, tomeScreen: () => camOf(itemPos(tomeSlot), shopCam), diceScreen: () => diceScreen(), iconOf: (kind, id, S = 96) => iconOf((kind === 'flask' ? buildFlask : buildTome)(id).group, S, [0.15, 0.3, 0], 0.55), hud: updateHud, mod: modOf, audio: audioInfo, tune, celebrate, sfx, roar, moment, BOSSES, victory, gameOver, load: loadRun
 };
