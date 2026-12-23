@@ -1,5 +1,6 @@
 // Lo que hace única a la cueva de cada jefe: su paleta y el paisaje que se ve al fondo.
 // Todo se pinta en 270 pixeles de alto, con el mismo trazo que las cuevas de cristal.
+import { ROSTER } from './roster.js';
 
 // [roca, sombra, niebla, luz, segunda luz]
 export const PALETTES = {
@@ -17,6 +18,8 @@ export const PALETTES = {
   reloj: ['#17122a', '#3a2a50', '#7c5a70', '#ffd08a', '#d4a0ff'], eclipse: ['#120a1c', '#381a38', '#8a3a44', '#ffc86a', '#ff8a5a']
 };
 
+for (const id in ROSTER) PALETTES[id] = ROSTER[id].pal;
+
 export function landmark(id, K) {
   const { width: W, rng, poly, box, aura, rock, shade, fog, gem, second } = K;
   const mid = W / 2, both = fn => { fn(x => x, 1); fn(x => W - x, -1); };
@@ -33,7 +36,7 @@ export function landmark(id, K) {
   const hole = (y, rx, ry) => { for (let k = -rx; k <= rx; k++) { const h = ry * Math.sqrt(1 - (k / rx) ** 2) * (0.86 + 0.14 * Math.sin(k * 0.9)); box(fog, mid + k, y - h - 3, 1, h * 2 + 5); box(shade, mid + k, y - h, 1, h * 2); } };
   const tree = (X, x, y, h, s) => { poly(rock, X(x - 7), y, X(x - 2), y - h, X(x + 2), y - h, X(x + 8), y); for (const [f, dx, dy] of [[0.95, 24, 18], [0.75, -17, 15], [0.6, 28, 9], [1, -9, 22]]) { line(X(x), y - h * f, X(x + dx), y - h * f - dy, 2, rock); line(X(x + dx * 0.6), y - h * f - dy * 0.6, X(x + dx * 0.7 + 6), y - h * f - dy - 5, 1, rock); } };
 
-  switch (id) {
+  switch (ROSTER[id]?.scene || id) {
     case 'goblin': both(X => { poly(shade, X(at(0.5)), 200, X(at(0.4)), 118, X(at(0.38)), 118, X(at(0.24)), 200); poly(fog, X(at(0.4)), 118, X(at(0.38)), 118, X(at(0.31)), 200, X(at(0.35)), 200); line(X(at(0.44)), 104, X(at(0.36)), 124, 2, fog); for (const f of [0.2, 0.33]) { box('#0c0f16', X(at(f)), 122, 3, 90); lamp(X(at(f)) + 1, 118, 30); } });
       arc(at(0.5), 60, at(-0.5), 60, 26, 1, fog); for (let k = 1; k < 12; k++) { const t = k / 12, x = at(0.5) + u * t, y = 61 + Math.sin(t * Math.PI) * 26; poly(k % 2 ? gem + 'aa' : second + '88', x - 4, y, x + 4, y, x, y + 9); } break;
     case 'arana': both(X => { for (let r = 1; r < 8; r++) for (let s = 0; s < 5; s++) { const a = s * 0.39, b = a + 0.39, R = r * 14; arc(X(Math.cos(a) * R), Math.sin(a) * R, X(Math.cos(b) * R), Math.sin(b) * R, -3, 1, second + '77'); } for (let s = 0; s < 6; s++) line(X(0), 0, X(Math.cos(s * 0.39) * 104), Math.sin(s * 0.39) * 104, 1, second + '88');

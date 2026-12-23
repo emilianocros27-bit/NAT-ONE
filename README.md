@@ -10,7 +10,7 @@ Roguelike de dados 3D en pixel art. Lanzas tres d20 sobre una mesa, esquivas las
 npm install
 npm run build     # genera index.html
 npm run dev       # lo regenera al guardar
-npm test          # 24 jefes, guardado, reto del día, finales, 6 tamaños de pantalla y sonido
+npm test          # 74 jefes, guardado, reto del día, finales, 6 tamaños de pantalla y sonido
 ```
 
 `npm test` necesita Playwright con Chromium.
@@ -23,13 +23,16 @@ npm test          # 24 jefes, guardado, reto del día, finales, 6 tamaños de pa
 | `src/lore.js` | historias de los jefes, logros y consejos |
 | `src/caves.js` | paleta y paisaje de la cueva de cada jefe |
 | `src/relics.js` | los 150 modelos de las reliquias y las velas de dificultad |
+| `src/sculpt.js` | herramientas de escultura: cuerpos, cráneos, ojos, alas, manos y texturas |
+| `src/foes.js`, `src/foes2.js` | esculturas de los 24 jefes clásicos y de los 50 nuevos |
+| `src/roster.js` | datos de los 50 jefes nuevos: pisos, trampas, voz, cueva e historia |
 | `src/models.js` | modelos 3D y texturas, todo generado por código |
-| `src/gear.js` | equipo animado de cada jefe |
+| `src/gear.js` | equipo animado de los jefes clásicos |
 | `src/logo.js` | el dado y el nombre del logo |
 | `src/audio.js` | música por capas, efectos y voces, todo sintetizado |
 | `src/style.css`, `src/nat.css` | interfaz base; identidad NAT ONE y HUD de celular |
 
-`node test/tour.mjs phone boss goblin,kraken` guarda capturas en `test/shots/`.
+`node test/tour.mjs phone boss goblin,kraken` guarda capturas en `test/shots/`. `node test/jefes.mjs salida.png todos 10` arma una galería con todos los jefes.
 
 ## Créditos
 

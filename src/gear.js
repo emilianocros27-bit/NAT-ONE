@@ -1,7 +1,12 @@
 // Equipo de cada jefe: lo que lleva a la espalda, lo que flota a su lado y lo que se mueve solo.
 // La silueta debe reconocerse en negro, sin ver la cara.
 import * as THREE from 'three';
-import { M, B, C, S, Cy, Tor, add, noise } from './models.js';
+import { M, C as cone, S as ball, Cy as drum, Tor as hoop, add, noise } from './models.js';
+import { boxGeo } from './sculpt.js';
+
+// mismas piezas, con más caras y las aristas matadas
+const B = (w, h, d) => { const g = boxGeo(w, h, d).toNonIndexed(), p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.4; uv[i * 2 + 1] = p.getY(i) * 0.4; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+const C = (r, h, n = 6) => cone(r, h, Math.max(6, n)), S = (r, a = 9, b = 6) => ball(r, Math.max(9, a), Math.max(6, b)), Cy = (a, b, h, n = 9) => drum(a, b, h, n === 4 ? 4 : Math.max(9, n)), Tor = (r, t, a = 5, n = 12) => hoop(r, t, Math.max(5, a), Math.max(12, n));
 
 export function dressBoss(id, { body, head, z0, eye }) {
   const live = [];                                         // funciones (t, A, dt) que animan piezas

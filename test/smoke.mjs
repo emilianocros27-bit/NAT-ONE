@@ -1,7 +1,7 @@
 // Prueba de humo: node test/smoke.mjs [parte]   (sin parte corre todas a la vez)
 import { createRequire } from 'module'; import { spawn } from 'child_process'; import { mkdirSync } from 'fs'; import { fileURLToPath } from 'url'; import { dirname, join } from 'path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const part = process.argv[2], PARTS = ['jefes0', 'jefes1', 'jefes2', 'guardado', 'reto', 'finales', 'pantallas', 'sonido'];
+const part = process.argv[2], PARTS = [...Array.from({ length: 10 }, (_, k) => 'jefes' + k), 'guardado', 'reto', 'finales', 'pantallas', 'sonido'];
 if (!part) {
   let bad = 0;
   const run = p => new Promise(r => spawn(process.execPath, [fileURLToPath(import.meta.url), p], { stdio: 'inherit' }).on('exit', c => { bad += c ? 1 : 0; r(); }));
@@ -28,7 +28,7 @@ const over = p => p.evaluate(() => [...document.querySelectorAll('button,#bossbo
 if (part.startsWith('jefes')) {
   const p = await open(); await start(p);
   const ids = await p.evaluate(() => { __game.prof.opt.speed = 3; return __game.BOSSES.map(b => b.id); });
-  ok(ids.length === 24, 'hay ' + ids.length + ' jefes');
+  ok(ids.length === 74, 'hay ' + ids.length + ' jefes');
   for (const id of ids.slice(+part[5] * 8, +part[5] * 8 + 8)) {
     await p.evaluate(id => { __game.fightBoss(id, 5); __game.setHp(5000); }, id);
     await roll(p);

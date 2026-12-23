@@ -1,4 +1,5 @@
 // Textos del mundo: jefes, logros y consejos de la primera partida.
+import { ROSTER } from './roster.js';
 
 // [título, historia]
 export const LORE = {
@@ -27,6 +28,7 @@ export const LORE = {
   reloj: ['Le sobra un segundo', 'Llegó tarde una sola vez. Lleva mil años corrigiendo ese segundo.'],
   eclipse: ['El día que no volvió', 'Un sol que miró demasiado tiempo hacia abajo. El abismo le devolvió la mirada y se quedó con ella.']
 };
+for (const id in ROSTER) LORE[id] = ROSTER[id].lore;
 
 // logros: [id, nombre, descripción, estadística, meta]
 export const FEATS = [
@@ -51,7 +53,9 @@ export const FEATS = [
   ['f_caja', 'Curiosidad', 'Abre 10 cajas del mercader.', 'boxes', 10],
   ['f_ley', 'Pieza única', 'Consigue una reliquia que solo sale en cajas.', 'legend', 1],
   ['f_jefes', 'Media galería', 'Derrota a 12 jefes distintos.', 'bosses', 12],
-  ['f_jefes24', 'Bestiario completo', 'Derrota a los 24 jefes.', 'bosses', 24],
+  ['f_jefes24', 'Vieja guardia', 'Derrota a 24 jefes distintos.', 'bosses', 24],
+  ['f_jefes50', 'Coleccionista de sombras', 'Derrota a 50 jefes distintos.', 'bosses', 50],
+  ['f_jefes74', 'Bestiario completo', 'Derrota a los 74 jefes.', 'bosses', 74],
   ['f_reto', 'Cita con la casa', 'Termina un reto del día.', 'dailies', 1],
   ['f_reto7', 'Siete citas', 'Termina 7 retos del día.', 'dailies', 7],
   ['f_nat1x50', 'La casa siempre cobra', 'Saca 50 unos naturales.', 'fumbles', 50],

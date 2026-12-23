@@ -10,6 +10,7 @@ import { startAudio, setVolumes, playTheme, setIntensity, setTension, wound, muf
 import { PALETTES, landmark } from './caves.js';
 import { dieGem, dieIcon, drawSpin, spinHand, spinTag, wordmark, lockIcon } from './logo.js';
 import { LORE, FEATS, COACH } from './lore.js';
+import { ROSTER } from './roster.js';
 
 /* ---------- constantes ---------- */
 const R = 1.18;                                // radio del d20
@@ -464,6 +465,7 @@ const vaults = {
 // tinte del tapete en cada cueva
 const CLOTH = { nacar: '#ffffff', bosque: '#e2ffdc', coral: '#ffd9cf', bruma: '#dfe8ff', oro: '#fff0d2', umbra: '#ecdcff' };
 function cavernTheme(id) {
+  if (ROSTER[id]) return ROSTER[id].theme;
   if (['goblin', 'miconido', 'bruja', 'nigromante', 'polilla'].includes(id)) return 'bosque';
   if (['dragon', 'demonio', 'verdugo', 'cangrejo', 'eclipse'].includes(id)) return 'coral';
   if (['ogro', 'hierro', 'titan', 'mimico', 'shop', 'buho'].includes(id)) return 'oro';
@@ -603,6 +605,7 @@ function paintCave() {
   top.userData.cloth.color.set(CLOTH[cavernTheme(smokeKey)]);
 }
 for (const [id,,,,,,, accent] of abyssRoster) SMOKE[id] = ['#0a0922', '#201232', '#614986', accent];
+for (const id in ROSTER) { const [a, b, c, d] = ROSTER[id].pal; SMOKE[id] = [a, b, c, d]; }
 bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat));
 let smokeKey = 'title';
 const smokeTmp = new THREE.Color();
@@ -1447,15 +1450,20 @@ function refreshMaxHearts() {
 const rr = () => { if (!run || !run.rng) return Math.random(); run.rng = run.rng * 16807 % 2147483647; return run.rng / 2147483647; };
 const rpick = a => a[(rr() * a.length) | 0];
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// mitad clásicos, mitad nuevos: varias reliquias se abren venciendo a un clásico concreto
+function eraOf(pool) {
+  const old = rr() < 0.5, era = pool.filter(b => !ROSTER[b.id] === old);
+  return era.length ? era : pool;
+}
 function genOrder() {
   const used = new Set(), order = [];
   for (let f = 1; f < FLOORS; f++) {
     let pool = BOSSES.filter(b => !b.final && !used.has(b.id) && b.piso[0] <= f && f <= b.piso[1]);
     if (!pool.length) pool = BOSSES.filter(b => !b.final && !used.has(b.id));
-    const b = rpick(pool);
+    const b = rpick(eraOf(pool));
     used.add(b.id); order.push(b.id);
   }
-  order.push(rpick(BOSSES.filter(b => b.final)).id);
+  order.push(rpick(eraOf(BOSSES.filter(b => b.final))).id);
   return order;
 }
 function seedRun(day) { run.rng = 7; for (const ch of day) run.rng = (run.rng * 131 + ch.charCodeAt(0)) % 2147483646 + 1; for (let k = 0; k < 9; k++) rr(); }
@@ -2825,11 +2833,24 @@ const PER_PAGE = 30;
 const portraits = new Map();
 function portraitBoss(id) {
   if (!portraits.has(id)) {
-    const model = bossModel(id).head.clone();
+    const temp = !BOSS_MODELS[id], body = temp ? buildBoss(id, T.z0, RIM) : BOSS_MODELS[id], model = body.head.clone();
     model.position.set(0, 0, 0);
     portraits.set(id, iconOf(model, 56, [0.08, -0.19, 0], 0.54));
+    if (temp) body.root.traverse(o => o.geometry?.dispose());
   }
   return portraits.get(id);
+}
+// en el libro los retratos aparecen de a uno, para no congelar la pantalla
+let filling = 0;
+function latePortrait(id) {
+  if (portraits.has(id)) return `<img alt="" src="${portraits.get(id)}">`;
+  filling ||= setTimeout(function next() {
+    const im = document.querySelector('img[data-foe-late]');
+    if (!im) return void (filling = 0);
+    im.src = portraitBoss(im.dataset.foeLate); im.removeAttribute('data-foe-late');
+    filling = setTimeout(next, 16);
+  }, 60);
+  return `<img alt="" data-foe-late="${id}">`;
 }
 function bookHtml(P) {
   let body = '';
@@ -2848,7 +2869,7 @@ function bookHtml(P) {
       <div class="np inset detail">${bookDetail()}</div>`;
   } else if (bookTab === 'bosses') body = `<p class="bsub">${P.parts[1][0]} / ${BOSSES.length} derrotados</p><div class="blist">${BOSSES.map(b => {
     let won = prof.beat[b.id];
-    return `<div class="brow foe ${won ? '' : 'dim'}"><div class="portrait">${won ? `<img alt="" src="${portraitBoss(b.id)}">` : '?'}</div><b>${won ? b.name : '???'}</b><span>${b.final ? 'Jefe final · piso 8' : `Pisos ${b.piso[0]}-${b.piso[1]}`}</span>
+    return `<div class="brow foe ${won ? '' : 'dim'}"><div class="portrait">${won ? latePortrait(b.id) : '?'}</div><b>${won ? b.name : '???'}</b><span>${b.final ? 'Jefe final · piso 8' : `Pisos ${b.piso[0]}-${b.piso[1]}`}</span>
         <small>${won ? b.traps.map(k => TRAPS[k].name).join(' + ') : 'Derrótalo para registrarlo'}</small>${won ? `<p><em>${LORE[b.id][0]}.</em> ${LORE[b.id][1]}</p>` : ''}</div>`;
   }).join('')}</div>`;else if (bookTab === 'mesa') body = `<p class="bsub">Lo que te puede salir en la mesa de cada jefe.</p><div class="blist">${BOARD.map(([k, tile, name, desc]) => `<div class="brow foe thing"><div class="portrait"><img src="${boardIcon(k, tile)}" alt=""></div><b>${name || TRAPS[k].name}</b><small>${tinta(desc || TRAPS[k].desc)}</small><p><em>${k === 'runa' ? 'En todas las mesas.' : BOSSES.filter(b => b.traps.includes(k)).map(b => b.name).join(' · ')}</em></p></div>`).join('')}</div>`;else if (bookTab === 'diffs') body = `<p class="bsub">Gana con una vela para encender la siguiente. Los efectos se suman.</p><div class="blist">${DIFFS.map(d => `<div class="brow foe candle ${diffOpen(d.id) ? '' : 'off'}"><div class="portrait"><img src="${candleIcon(d)}" alt=""></div><b style="color:${d.id === 4 ? '#a99cc0' : d.color}">${d.name}</b><span>${prof.stats['win_d' + d.id] ? 'Ganada ✓' : diffOpen(d.id) ? 'Encendida' : 'Bloqueada'}</span><small>${tinta(d.desc)}</small></div>`).join('')}</div>`;else if (bookTab === 'feats') body = `<p class="bsub">${P.parts[4][0]} / ${FEATS.length} logros</p><div class="blist">${FEATS.map(f => { const v = Math.min(prof.stats[f.un[0]] || 0, f.un[1]), ok = v >= f.un[1]; return `<div class="brow feat ${ok ? '' : 'dim'}"><b>${ok ? '◆' : '◇'} ${f.name}</b><span>${ok ? '' : `${v}/${f.un[1]}`}</span><small>${oro(f.desc)}</small></div>`; }).join('')}</div>`;else if (bookTab === 'skins') body = `<div class="skins">${SKINS.map(s => dieChip(s, s.id === prof.skin)).join('')}</div>
       <div class="blist">${SKINS.filter(s => s.un).map(s => `<div class="brow ${skinOpen(s) ? '' : 'dim'}"><b>${s.name} ${skinOpen(s) ? '✓' : ''}</b><small>${s.un[2]}</small></div>`).join('')}</div>`;else {

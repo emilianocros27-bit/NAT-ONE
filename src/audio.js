@@ -1,3 +1,4 @@
+import { ROSTER } from './roster.js';
 // Todo el sonido del juego se sintetiza aquí: no hay archivos de audio.
 // Música por capas (colchón, bajo, arpegio, melodía, batería) que entran y salen según lo que pasa en la mesa.
 
@@ -337,7 +338,7 @@ const VOICE = {
 };
 export function roar(id, mood = 1) {                     // mood: 1 entrada, 0.6 dolor, 1.3 furia
   if (!ctx || !vol.sfx) return;
-  const [f, fo, am, air, d0, bend] = VOICE[id] || VOICE.ogro;
+  const [f, fo, am, air, d0, bend] = VOICE[id] || ROSTER[id]?.voice || VOICE.ogro;
   const at = now(), dur = d0 * (mood < 1 ? 0.42 : mood), k = mood < 1 ? 1.35 : 1;
   const out = ctx.createGain(), trem = ctx.createGain(), depth = ctx.createGain();
   env(out, at, 0.04, 0.5, dur, dur * 0.35);
