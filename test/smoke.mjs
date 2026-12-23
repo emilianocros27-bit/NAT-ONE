@@ -155,7 +155,7 @@ if (part === 'reto') {
 }
 if (part === 'finales') {
   const p = await open(); await start(p);
-  await p.evaluate(() => { __game.prof.opt.speed = 3; __game.fightBoss('dragon', 8); __game.setHp(1); }); await roll(p);
+  await p.evaluate(() => { __game.prof.opt.speed = 3; __game.fightBoss('dragon', 8); __game.fight.traps = []; __game.setHp(1); }); await roll(p);
   await p.waitForFunction(() => __game.state === 'end', null, { timeout: 25000 }); await p.waitForTimeout(900); await shot(p, 'victoria');
   await act(p, 'endless'); await p.waitForFunction(() => __game.state !== 'end', null, { timeout: 9000 });
   await p.evaluate(() => { __game.fightBoss('goblin', 1); __game.moment(1); }); await p.waitForTimeout(350); await shot(p, 'nat1');
