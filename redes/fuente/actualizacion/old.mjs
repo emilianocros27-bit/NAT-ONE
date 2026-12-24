@@ -1,0 +1,10 @@
+import { createRequire } from 'module'; import {writeFileSync,readFileSync} from 'fs'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const p=await b.newPage({viewport:{width:540,height:960}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('file://'+process.cwd()+'/stage-old.html');await p.waitForFunction(()=>window.__reel,null,{timeout:30000});
+await p.evaluate(()=>{window.requestAnimationFrame=()=>0});
+const lib=readFileSync('reel.js','utf8').replace(/^export /gm,'');
+await p.evaluate(`(async()=>{const CUE={dive:[0,0,0,0,0,0],sit:[0,1,2,3,4]},LINES=[];`+lib+`;
+ window.__o=(id,t)=>{G.clearRect(0,0,W,H);cave(id,1.1,1.2,W/2,170,0,false);table(id,t,{},[0,7.2,12.5],[0,5.2,-6],null,50);return cv.toDataURL()}})()`);
+for(const id of ['goblin','dragon','demonio'])for(let i=0;i<14;i++)writeFileSync(`old/${id}${i}.png`,Buffer.from((await p.evaluate(([id,t])=>__o(id,t),[id,i/10])).split(',')[1],'base64'));
+await b.close();
